@@ -1786,7 +1786,7 @@ const TOOLS = [
     name: 'Analysis portal',
     description: 'Data analysis portal',
     icon: 'chart-line',
-    url: (s) => 'https://analysis-portal-production.up.railway.app/' + (s && s.email ? '#hub=' + btoa(JSON.stringify({ email: s.email, expiresAt: s.expiresAt })) : '')
+    url: (s) => 'https://analysis-portal-production.up.railway.app/' + (s && s.email ? '#hub=' + btoa(JSON.stringify({ email: s.email, expiresAt: s.expiresAt })) : ''),
     section: 'analysis',
     pillStatus: true,      // its status text rides on the link pill
     fetchStatus: async () => {
