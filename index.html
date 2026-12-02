@@ -1889,6 +1889,16 @@ const TOOLS = [
     }
   },
   {
+    id: 'usage',
+    name: 'Usage',
+    description: 'App usage and health metrics',
+    icon: 'gauge',
+    url: 'https://celadynestaller.github.io/rd-gantt-v2/usage_app.html',
+    section: 'coding',
+    requiresOrgRole: 'cto',
+    fetchStatus: async () => ({ text: 'Open console', severity: 'subtle' })
+  },
+  {
     id: 'claude',
     name: 'Claude',
     description: 'Claude AI',
