@@ -4955,6 +4955,18 @@ async function loadPortfolio() {
   const versions = { portfolio: pf.version };
   const divisions = Array.isArray(portfolio.divisions) ? portfolio.divisions : [];
   const execDocs = {}, specDocs = {};
+  // The Orders document, read alongside: key results can read the customer
+  // orders, and the engine reads them only from the source a page registers
+  // (below). Without it those KPIs have no value, their key results no score,
+  // and an objective with other key results counts them as 0. If it can't be
+  // read, the Hub scores without it, as it did before, and says why here.
+  const ordersRead = brokerGet('orders').then(res => {
+    if (res && res.doc) return res.doc;
+    throw new Error('the broker has no Orders document (is ORDERS_BIN set?)');
+  }).catch(err => {
+    console.warn('[rd] orders not loaded; key results that read the orders score without them:', err);
+    return null;
+  });
   await Promise.all(divisions.map(async d => {
     if (!d || !d.id) return;
     // R&D divisions execute in EXEC-<div> (+ SPEC-<div> for the designer spec);
@@ -5001,6 +5013,12 @@ async function loadPortfolio() {
   // shadow a division's exec doc, and the resolvers iterate every key regardless.
   STATE.pfMap = window.RDCore.withPortfolio(portfolio,
     Object.assign({}, execDocs, specDocs));
+  // What pulled KPIs read: the portfolio, each division's EXEC- or BIZ- document
+  // under its bare id, the orders and today, as the apps hand them in (Calm's
+  // kit/core.js pullSource). A new object each load, so nothing the engine
+  // worked out from the last load is kept.
+  const pullSrc = { portfolio, docs: execDocs, orders: await ordersRead, today: rdToday() };
+  window.RDCore.setPullSource(() => pullSrc);
   // The schedule cascade: projected ends, slip, gate effective dates. Computed
   // ONCE here, not per tile — it walks every objective, initiative and milestone
   // in the portfolio, so a per-tile call is quadratic. Measured at ~14ms over 120
