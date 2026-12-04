@@ -1212,31 +1212,21 @@
 </div>
 
 <!-- ============================================================ -->
-<!-- BOOTSTRAP FIRST ADMIN                                         -->
+<!-- NO ACCOUNTS YET (the first admin comes from the broker's      -->
+<!-- setup script, never from this page)                           -->
 <!-- ============================================================ -->
-<div id="view-bootstrap" class="view">
+<div id="view-noaccounts" class="view">
   <div class="center-shell">
     <div class="auth-card">
       <div class="brand">
         <span class="brand-mark"><span class="fallback"><i class="ti ti-atom-2" aria-hidden="true"></i></span></span>
         <span class="brand-name">Celadyne Hub</span>
       </div>
-      <h1>Create first admin</h1>
-      <p class="auth-sub">No users exist yet. Set up the initial admin account.</p>
-      <div id="bootstrap-error" class="inline-error" style="display: none;"></div>
-      <label class="field">
-        <span class="label-row">Work email</span>
-        <input type="email" id="bootstrap-email" autocomplete="email" placeholder="name@celadyne.com">
-      </label>
-      <label class="field">
-        <span class="label-row">Choose a 6-digit PIN</span>
-        <input type="password" id="bootstrap-pin" class="pin" inputmode="numeric" maxlength="12" autocomplete="new-password">
-      </label>
-      <label class="field">
-        <span class="label-row">Confirm PIN</span>
-        <input type="password" id="bootstrap-pin2" class="pin" inputmode="numeric" maxlength="12" autocomplete="new-password">
-      </label>
-      <button class="btn btn-primary btn-block" id="bootstrap-save">Create admin and sign in</button>
+      <h1>No accounts yet</h1>
+      <p class="auth-sub">The Hub has no users, so no one can sign in. An admin adds the first one by running the setup script against the broker.</p>
+      <div id="noaccounts-error" class="inline-error" role="alert" style="display: none;"></div>
+      <button class="btn btn-primary btn-block" id="noaccounts-check">Check again</button>
+      <p class="auth-footnote">The steps are in the broker’s README, under “First admin”.</p>
     </div>
   </div>
 </div>
@@ -1385,7 +1375,7 @@
 
     <div class="drawer-section" id="drawer-admin-section" style="display: none;">
       <div class="drawer-section-head">Users</div>
-      <p class="drawer-section-note">Admins only. Changes to someone else take effect at their next sign-in.</p>
+      <p class="drawer-section-note">Admins only. Changes reach people within five minutes. Reset PIN, Disable and Remove also sign them out of the Hub and the portal.</p>
       <div id="drawer-user-list"></div>
       <button class="btn btn-sm btn-outline" id="drawer-add-user" style="margin-top: 12px;"><i class="ti ti-user-plus" aria-hidden="true"></i>Add user</button>
     </div>
@@ -1404,7 +1394,7 @@
       <div class="drawer-stack">
         <button class="btn btn-sm btn-outline" id="drawer-manage-trackers"><i class="ti ti-link" aria-hidden="true"></i>Manage division links</button>
       </div>
-      <div class="drawer-foot">Users bin <span id="drawer-bin-id">&mdash;</span> &middot; division links: <span id="drawer-tracker-summary">&mdash;</span></div>
+      <div class="drawer-foot">Users and settings: kept by the broker &middot; division links: <span id="drawer-tracker-summary">&mdash;</span></div>
     </div>
 
     <div class="drawer-section" id="drawer-more-section">
@@ -1432,27 +1422,26 @@
 <script>
 //
 //  R&D HUB
-//  Single-file standalone HTML hub with email + PIN auth (PBKDF2-SHA256),
-//  device-remember session token, and JSONBin-backed user store.
+//  Single-file standalone HTML hub with email + PIN sign-in. The broker checks
+//  the PIN and keeps the users and the Hub settings (December 3, 2026): this
+//  page holds no JSONBin key and never sees a PIN hash, and sends the broker's
+//  signed sign-in token with every change.
 //  Designed to live alongside other tools on the same GitHub Pages origin.
 //
  
 // ============================================================
 //  CONFIG
 // ============================================================
-//  Optional defaults baked into the file. Leave empty to require
-//  per-device setup. localStorage values always take precedence.
-//  Per project convention: do NOT commit usersBinId or masterKey here.
+//  Defaults baked into the file. localStorage values take precedence.
+//  No JSONBin key or bin id belongs here, or anywhere in this page: the broker
+//  keeps the users and the Hub settings (its /hub routes), and the key only it
+//  holds. loadConfig drops any a device still has stored.
 const CONFIG_DEFAULTS = {
-  usersBinId: '69fb85d2250b1311c3127660',
-  trackerBinId: '',         // LEGACY: single-tracker config (auto-migrated to trackers[0])
-  trackers: [],             // localStorage CACHE — source of truth lives in hubConfigBin
-  hubConfigBinId: '6a025eeec0954111d80c718d',  // shared config bin
-  masterKey: '$2a$10$yJlmc9C76UAAdqpnsNR0oeboCCOK/VS1YJnFU4kH4kJrySTg2Ue92',
+  trackers: [],             // localStorage CACHE — source of truth is the Hub settings, through the broker
   // ---- Broker (new project-management stack) ----
   // brokerUrl is safe to bake in: it is a public endpoint, not a secret.
-  // brokerToken is NOT baked in — an admin sets it once in the shared hub config
-  // bin and every user picks it up from there (see refreshHubConfig).
+  // brokerToken is NOT baked in — the broker hands its current one to every
+  // signed-in Hub with the Hub settings (see refreshHubConfig).
   brokerUrl: 'https://web-production-b17a2.up.railway.app',
   brokerToken: '',
   // Where objective tiles point. The execution app takes ?division=&objective=
@@ -1472,11 +1461,10 @@ const CONFIG_DEFAULTS = {
   // derived from the division id — no per-division URL to store.
   planningAppUrl: 'https://celadynestaller.github.io/rd-gantt-v2/planning_app.html',
   logoPath: 'logo.png',     // drop a logo.png or logo.svg next to index.html
-  sessionDays: 30,
-  pinMinLength: 6,
-  pbkdf2Iterations: 200000,
-  failedLoginThrottleMs: 1500
+  pinMinLength: 6           // the broker checks the same: 6 to 12
 };
+// Device settings that used to point this page at JSONBin. Never read; dropped on load.
+const RETIRED_CONFIG_KEYS = ['usersBinId', 'trackerBinId', 'hubConfigBinId', 'masterKey'];
  
 // ---- Safety check-in (Supabase) ----
 // The standalone safety-checkin app uses Supabase, not JSONBin. The hub reads
@@ -1969,9 +1957,9 @@ const TOOLS = [
 //  STATE
 // ============================================================
 const STATE = {
-  config: null,         // { usersBinId, masterKey, logoPath, sessionDays }
-  session: null,        // { email, role, issuedAt, expiresAt, tokenId }
-  usersRecord: null,    // { users: [...], schemaVersion }
+  config: null,         // { trackers, brokerUrl, brokerToken, logoPath, … }
+  session: null,        // { email, role, issuedAt, expiresAt, tokenId, token (the broker's), … }
+  usersRecord: null,    // { users: [...] }: the admin list, from the broker (no credentials)
   snapshotsHydratedAt: 0, // timestamp of last successful hydration
   // ---- Broker-backed portfolio (new stack) ----
   // There is no stored snapshot in the new model. The apps compute health at
@@ -1987,15 +1975,11 @@ const STATE = {
   portfolioVersions: {},  // doc id → version, for cheap /version polling later
   portfolioLoadedAt: 0,
   engineReady: false,     // window.RDCore fetched from the broker
-  editMode: false,      // dashboard edit mode (add/remove configured tiles)
-  bootstrapping: false,
-  loginThrottleUntil: 0
+  editMode: false       // dashboard edit mode (add/remove configured tiles)
 };
  
 const LS_CONFIG_KEY = 'hub_config_v1';
 const LS_SESSION_KEY = 'hub_session_v1';
-const JSONBIN_BASE = 'https://api.jsonbin.io/v3/b';
-const SCHEMA_VERSION = 1;
  
 // ============================================================
 //  STORAGE HELPERS
@@ -2012,6 +1996,12 @@ function lsDel(key) {
  
 function loadConfig() {
   const stored = lsGet(LS_CONFIG_KEY) || {};
+  // A device set up when this page reached JSONBin itself may still hold a bin
+  // id or key: forget them here, for good.
+  if (RETIRED_CONFIG_KEYS.some(k => k in stored)) {
+    RETIRED_CONFIG_KEYS.forEach(k => { delete stored[k]; });
+    lsSet(LS_CONFIG_KEY, stored);
+  }
   return Object.assign({}, CONFIG_DEFAULTS, stored);
 }
 function saveConfig(partial) {
@@ -2053,188 +2043,202 @@ function clearSession() {
 }
  
 // ============================================================
-//  CRYPTO (PBKDF2-SHA256)
+//  USERS, AS THE BROKER SENDS THEM
 // ============================================================
-function bytesToB64(bytes) {
-  let s = '';
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
-  return btoa(s);
-}
-function b64ToBytes(b64) {
-  const s = atob(b64);
-  const bytes = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
-  return bytes;
-}
-function generateSalt(byteLen = 16) {
-  return bytesToB64(crypto.getRandomValues(new Uint8Array(byteLen)));
-}
-async function deriveHash(pin, saltB64, iterations) {
-  const salt = b64ToBytes(saltB64);
-  const baseKey = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(pin),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveBits']
-  );
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
-    baseKey,
-    256
-  );
-  return bytesToB64(new Uint8Array(bits));
-}
-function constantTimeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
- 
-// ============================================================
-//  JSONBIN CLIENT
-// ============================================================
-async function jbFetchUsers() {
-  const cfg = STATE.config;
-  if (!cfg || !cfg.usersBinId || !cfg.masterKey) {
-    throw new Error('Hub is not configured for this device.');
-  }
-  // Cache-busting query param: defeats both the browser HTTP cache (already
-  // bypassed by `cache: 'no-store'`) AND any intermediate CDN cache (which
-  // `no-store` doesn't reach). Without this, JSONBin's edge cache can serve
-  // stale snapshots on soft refresh — only Ctrl+F5 worked because it sends
-  // Cache-Control: no-cache on the request, forcing CDN revalidation.
-  const r = await fetch(`${JSONBIN_BASE}/${cfg.usersBinId}/latest?_=${Date.now()}`, {
-    headers: {
-      'X-Master-Key': cfg.masterKey,
-      'X-Bin-Meta': 'false'
-    },
-    cache: 'no-store'
+// The broker keeps the users bin (its /hub routes): this page never reads the
+// bin, never sees a PIN hash and never writes a record whole. Records arrive
+// without their credentials and are normalised here, as they always were when
+// this page read the bin itself, so older records render the same way. Nothing
+// here is saved back.
+function normaliseUserRecord(u) {
+  // Org role / leadership fields — added in the leadership build.
+  // Default everyone to 'ic'.
+  if (u.orgRole !== 'lead' && u.orgRole !== 'cto' && u.orgRole !== 'ceo') u.orgRole = 'ic';
+
+  // Leads lead divisions; the CEO and CTO lead whole units. leadUnits is the
+  // unit-level counterpart to leadDivisions. The old `leadOf` tracker-id list
+  // is no longer read; any still on a record is inert and left alone.
+  u.leadDivisions = Array.isArray(u.leadDivisions)
+    ? u.leadDivisions.filter(x => typeof x === 'string' && x) : [];
+  u.leadUnits = Array.isArray(u.leadUnits)
+    ? u.leadUnits.filter(x => typeof x === 'string' && x) : [];
+
+  // Configured tiles (custom-tile build). Each entry:
+  //   { tracker, objectiveId, viewType, name }
+  // viewType ∈ 'stagegate' | 'okr' | 'kpi' (only 'stagegate' active in Stage 1).
+  // `name` is the snapshot-at-add-time display fallback (like assignedObjectives).
+  // Normalised defensively: drop malformed entries, coerce id to string.
+  // Per-board workstream visibility. Shape: { <boardId>: { hidden: [tileId] } }.
+  // Only EXCEPTIONS are stored — a board nobody has touched holds nothing, and a
+  // workstream added later is visible by default rather than invisible until
+  // someone notices it is missing.
+  if (!u.boardPrefs || typeof u.boardPrefs !== 'object' || Array.isArray(u.boardPrefs)) u.boardPrefs = {};
+  Object.keys(u.boardPrefs).forEach(k => {
+    const p = u.boardPrefs[k];
+    if (!p || typeof p !== 'object' || !Array.isArray(p.hidden)) { delete u.boardPrefs[k]; return; }
+    p.hidden = p.hidden.filter(x => typeof x === 'string' && x);
+    if (!p.hidden.length) delete u.boardPrefs[k];      // empty == default; do not store
   });
-  if (!r.ok) {
-    if (r.status === 401 || r.status === 403) throw new Error('Invalid bin or master key.');
-    if (r.status === 404) {
-      // Empty / new bin — return shell record
-      return { users: [], schemaVersion: SCHEMA_VERSION };
-    }
-    throw new Error(`Bin fetch failed: ${r.status}`);
-  }
-  const data = await r.json();
-  // Some new bins may return {} — normalise.
-  if (!data || typeof data !== 'object') return { users: [], schemaVersion: SCHEMA_VERSION };
-  if (!Array.isArray(data.users)) data.users = [];
-  if (!data.schemaVersion) data.schemaVersion = SCHEMA_VERSION;
-  // Backfill / migrate assignedObjectives.
-  // Schema:  [{ tracker: 'celadyne', id: '10000', name: 'Project name' }, ...]
-  // Legacy:  ['Tera-01', 'Mega-03']  (pre-multi-tracker)
-  // IDs are coerced to strings (storage may use numeric ids).
-  // `name` may be missing for older records — tile labels fall back to id.
-  data.users.forEach(u => {
-    // Org role / leadership fields — added in the leadership build.
-    // Default everyone to 'ic'.
-    if (u.orgRole !== 'lead' && u.orgRole !== 'cto' && u.orgRole !== 'ceo') u.orgRole = 'ic';
+  u.configuredTiles = Array.isArray(u.configuredTiles)
+    ? u.configuredTiles.map(t => {
+        // `tracker` is LEGACY and must not be required. The new stack has no
+        // trackers, so tiles added from the portfolio carry none — and this
+        // predicate used to demand one, which meant a tile added in broker mode
+        // saved fine, rendered fine, and was then silently deleted by this
+        // migration on the next page load. Silent, permanent, and invisible.
+        // objectiveId is the only field a tile genuinely cannot do without.
+        if (!t || typeof t !== 'object' || t.objectiveId == null) return null;
+        // stagegate/okr both collapse to 'objective'. Two tiles for one objective
+        // would otherwise survive the merge and render identically — a duplicate
+        // nobody asked for and can only remove one at a time.
+        const raw = t.viewType || 'objective';
+        const vt = (raw === 'kpi') ? 'kpi' : (LEGACY_VIEW_MAP[raw] || (VIEW_TYPES[raw] ? raw : 'objective'));
+        const out = { objectiveId: String(t.objectiveId), viewType: vt, name: t.name || '' };
+        // Preserved when present: the flag-off path still keys tiles by tracker.
+        if (t.tracker != null) out.tracker = String(t.tracker);
+        return out;
+      }).filter(Boolean)
+    : [];
 
-    // Leads lead divisions; the CEO and CTO lead whole units. leadUnits is the
-    // unit-level counterpart to leadDivisions. The old `leadOf` tracker-id list
-    // is no longer read; any still on a record is inert and left alone.
-    u.leadDivisions = Array.isArray(u.leadDivisions)
-      ? u.leadDivisions.filter(x => typeof x === 'string' && x) : [];
-    u.leadUnits = Array.isArray(u.leadUnits)
-      ? u.leadUnits.filter(x => typeof x === 'string' && x) : [];
+  // Grouping config (layered grouping build). Per-section ordered list of
+  // attribute keys to group tiles by (e.g. ['division','productLine']). Empty
+  // array = no attribute grouping (view-type subsections only — prior behavior).
+  // Only 'projects' and 'leadership' are groupable. Unknown keys filtered out.
+  const VALID_GROUP_KEYS = ['division', 'productLine', 'productModel'];
+  const normGroupList = arr => Array.isArray(arr)
+    ? arr.filter(k => VALID_GROUP_KEYS.includes(k))
+    : [];
+  const gc = (u.groupingConfig && typeof u.groupingConfig === 'object') ? u.groupingConfig : {};
+  u.groupingConfig = {
+    projects: normGroupList(gc.projects),
+    leadership: normGroupList(gc.leadership)
+  };
 
-    // Configured tiles (custom-tile build). Each entry:
-    //   { tracker, objectiveId, viewType, name }
-    // viewType ∈ 'stagegate' | 'okr' | 'kpi' (only 'stagegate' active in Stage 1).
-    // `name` is the snapshot-at-add-time display fallback (like assignedObjectives).
-    // Normalised defensively: drop malformed entries, coerce id to string.
-    // Per-board workstream visibility. Shape: { <boardId>: { hidden: [tileId] } }.
-    // Only EXCEPTIONS are stored — a board nobody has touched holds nothing, and a
-    // workstream added later is visible by default rather than invisible until
-    // someone notices it is missing.
-    if (!u.boardPrefs || typeof u.boardPrefs !== 'object' || Array.isArray(u.boardPrefs)) u.boardPrefs = {};
-    Object.keys(u.boardPrefs).forEach(k => {
-      const p = u.boardPrefs[k];
-      if (!p || typeof p !== 'object' || !Array.isArray(p.hidden)) { delete u.boardPrefs[k]; return; }
-      p.hidden = p.hidden.filter(x => typeof x === 'string' && x);
-      if (!p.hidden.length) delete u.boardPrefs[k];      // empty == default; do not store
+  // Leadership view filter — which objective view types show in Leadership.
+  // A durable preference (default: stage-gates only). Validated against the
+  // known view types; an empty/invalid stored value falls back to the default.
+  // Migrated through the merge: a saved ['stagegate'] becomes ['objective'] rather
+  // than being filtered out as invalid, which would silently reset every user's
+  // preference to the default and look like the setting had never worked.
+  const VALID_VIEWS = ['objective', 'kpi'];
+  const storedViews = Array.isArray(u.leadershipViewFilter)
+    ? Array.from(new Set(u.leadershipViewFilter.map(v => LEGACY_VIEW_MAP[v] || v)))
+        .filter(v => VALID_VIEWS.includes(v))
+    : null;
+  u.leadershipViewFilter = (storedViews && storedViews.length) ? storedViews : ['objective'];
+
+  // assignedObjectives is gone: ownership is derived from the portfolio by
+  // myObjectives(), so there is no stored copy to normalise or drift from it.
+  // Existing arrays are left on the record, ignored and harmless.
+  return u;
+}
+function normaliseUsers(list) {
+  return (Array.isArray(list) ? list : []).filter(u => u && typeof u === 'object').map(normaliseUserRecord);
+}
+
+// ============================================================
+//  THE HUB'S OWN BROKER ROUTES (sign-in, users, settings)
+// ============================================================
+// Every call but the sign-in carries this device's sign-in token. A 401
+// "ended" means the broker has ended this sign-in (a PIN changed or reset, the
+// account disabled or removed, or its time ran out): the page goes back to
+// Sign in. A call that can't reach the broker leaves the sign-in standing.
+async function hubCall(method, path, body, opts) {
+  const signedIn = !(opts && opts.signedOut);
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (signedIn && STATE.session && STATE.session.token) headers['Authorization'] = 'Bearer ' + STATE.session.token;
+  let r;
+  try {
+    const base = brokerBase();
+    if (!base) throw new Error('No broker URL configured');
+    r = await fetch(base + path + (method === 'GET' ? `?_=${Date.now()}` : ''), {
+      method, headers, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body)
     });
-    u.configuredTiles = Array.isArray(u.configuredTiles)
-      ? u.configuredTiles.map(t => {
-          // `tracker` is LEGACY and must not be required. The new stack has no
-          // trackers, so tiles added from the portfolio carry none — and this
-          // predicate used to demand one, which meant a tile added in broker mode
-          // saved fine, rendered fine, and was then silently deleted by this
-          // migration on the next page load. Silent, permanent, and invisible.
-          // objectiveId is the only field a tile genuinely cannot do without.
-          if (!t || typeof t !== 'object' || t.objectiveId == null) return null;
-          // stagegate/okr both collapse to 'objective'. Two tiles for one objective
-          // would otherwise survive the merge and render identically — a duplicate
-          // nobody asked for and can only remove one at a time.
-          const raw = t.viewType || 'objective';
-          const vt = (raw === 'kpi') ? 'kpi' : (LEGACY_VIEW_MAP[raw] || (VIEW_TYPES[raw] ? raw : 'objective'));
-          const out = { objectiveId: String(t.objectiveId), viewType: vt, name: t.name || '' };
-          // Preserved when present: the flag-off path still keys tiles by tracker.
-          if (t.tracker != null) out.tracker = String(t.tracker);
-          return out;
-        }).filter(Boolean)
-      : [];
-
-    // Grouping config (layered grouping build). Per-section ordered list of
-    // attribute keys to group tiles by (e.g. ['division','productLine']). Empty
-    // array = no attribute grouping (view-type subsections only — prior behavior).
-    // Only 'projects' and 'leadership' are groupable. Unknown keys filtered out.
-    const VALID_GROUP_KEYS = ['division', 'productLine', 'productModel'];
-    const normGroupList = arr => Array.isArray(arr)
-      ? arr.filter(k => VALID_GROUP_KEYS.includes(k))
-      : [];
-    const gc = (u.groupingConfig && typeof u.groupingConfig === 'object') ? u.groupingConfig : {};
-    u.groupingConfig = {
-      projects: normGroupList(gc.projects),
-      leadership: normGroupList(gc.leadership)
-    };
-
-    // Leadership view filter — which objective view types show in Leadership.
-    // A durable preference (default: stage-gates only). Validated against the
-    // known view types; an empty/invalid stored value falls back to the default.
-    // Migrated through the merge: a saved ['stagegate'] becomes ['objective'] rather
-    // than being filtered out as invalid, which would silently reset every user's
-    // preference to the default and look like the setting had never worked.
-    const VALID_VIEWS = ['objective', 'kpi'];
-    const storedViews = Array.isArray(u.leadershipViewFilter)
-      ? Array.from(new Set(u.leadershipViewFilter.map(v => LEGACY_VIEW_MAP[v] || v)))
-          .filter(v => VALID_VIEWS.includes(v))
-      : null;
-    u.leadershipViewFilter = (storedViews && storedViews.length) ? storedViews : ['objective'];
-
-    // assignedObjectives is gone: ownership is derived from the portfolio by
-    // myObjectives(), so there is no stored copy to normalise or drift from it.
-    // Existing arrays are left on the record, ignored and harmless.
-  });
-  return data;
-}
-async function jbSaveUsers(record) {
-  const cfg = STATE.config;
-  // Note: do NOT include X-Bin-Private on PUT (creates a new bin instead of updating).
-  const r = await fetch(`${JSONBIN_BASE}/${cfg.usersBinId}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Master-Key': cfg.masterKey
-    },
-    body: JSON.stringify(record)
-  });
-  if (!r.ok) {
-    const txt = await r.text().catch(() => '');
-    throw new Error(`Bin save failed: ${r.status} ${txt}`);
+  } catch (e) {
+    console.warn('Hub: the broker could not be reached for ' + path, e);
+    const err = new Error('Could not connect to the hub. Check your connection and try again.');
+    err.reason = 'offline';
+    err.data = {};
+    throw err;
   }
-  return r.json();
+  let data = null;
+  try { data = await r.json(); } catch (_) { data = null; }
+  if (r.ok && data && data.ok === true) return data;
+  const err = new Error((data && data.message) || hubFailText(data && data.reason));
+  err.status = r.status;
+  err.reason = (data && data.reason) || 'failed';
+  err.data = data || {};
+  if (signedIn && r.status === 401 && err.reason === 'ended') endSignIn();
+  throw err;
+}
+function hubFailText(reason) {
+  if (reason === 'unavailable') return 'The Hub can’t reach its users list right now. Try again in a minute.';
+  if (reason === 'not-configured') return 'The Hub’s sign-in isn’t set up on the broker yet. Ask an admin.';
+  if (reason === 'ended') return 'Your sign-in has ended. Sign in again.';
+  return 'The broker couldn’t do that. Try again.';
+}
+// "2 more tries, then a 15-minute wait." The broker says how many tries are
+// left and how long the wait after them would be, in minutes: 15, doubled after
+// each wait up to a day, so a wait of an hour or more is whole hours.
+function triesLeftText(left, lockMinutes) {
+  const m = lockMinutes;
+  const wait = m < 60 ? `${m}-minute` : `${m / 60}-hour`;
+  return `${left === 1 ? '1 more try' : `${left} more tries`}, then a ${wait} wait.`;
+}
+// A wait the broker started: for this email (5 wrong PINs, here or at the
+// portal) or for this network (20 in an hour), until a time on this device's clock.
+function lockedText(data) {
+  const d = new Date(Number(data && data.until) || Date.now());
+  const when = d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  return data && data.scope === 'addr'
+    ? `Too many wrong PINs from this network. Try again after ${when}.`
+    : `Too many wrong PINs for this email. Try again after ${when}.`;
+}
+// The broker said this device's sign-in is over: back to Sign in, saying so.
+function endSignIn() {
+  if (!STATE.session) return;
+  clearSession();
+  closeModal();
+  closeDrawer();
+  if (STATE.editMode) setEditMode(false);
+  showView('login');
+  focusLoginEmail();
+  showNotice('login-error', 'Your sign-in has ended. Sign in again.', 'info');
+}
+// Who this person is now, by the broker: an admin's change to their roles
+// reaches this page at load and on the 5-minute refresh, and a sign-in the
+// broker has ended goes back to Sign in (hubCall). Their own settings stay as
+// this device has them. When the broker can't be reached, nothing changes.
+async function refreshSessionFromBroker() {
+  if (!STATE.session || !STATE.session.token) return;
+  let data;
+  try { data = await hubCall('GET', '/hub/me'); } catch (_) { return; }
+  const s = STATE.session;
+  if (!s || !data.user) return;
+  const u = normaliseUserRecord(Object.assign({}, data.user));
+  const next = { role: u.role || 'user', orgRole: u.orgRole, leadDivisions: u.leadDivisions.slice(), leadUnits: u.leadUnits.slice() };
+  const now = { role: s.role, orgRole: s.orgRole, leadDivisions: s.leadDivisions || [], leadUnits: s.leadUnits || [] };
+  if (JSON.stringify(next) === JSON.stringify(now)) return;
+  Object.assign(s, next);
+  saveSession(s);
+  renderHubChrome();
+  renderTiles();
+}
+// The Hub settings (division links, the pinned quarter, the broker's address
+// and token), read and saved through the broker. Saving merges on the broker.
+async function hubFetchSettings() {
+  return (await hubCall('GET', '/hub/settings')).settings;
+}
+async function hubSaveSettings(change) {
+  return (await hubCall('POST', '/hub/settings', change)).settings;
 }
 
 // ---- Q Trackers (multi-bin) ----
 // Trackers are configured as { id, name, divisionId, ...urls } in STATE.config.trackers.
-// Legacy: if STATE.config.trackerBinId is set and trackers[] is empty, treat
-// it as a single default tracker.
+// (The legacy single trackerBinId is no longer read; see getConfiguredTrackers.)
 
 // ---- Leadership helpers ----
 // `orgRole` and `leadDivisions` define a user's position in the org hierarchy:
@@ -2246,33 +2250,26 @@ async function jbSaveUsers(record) {
 function isLeadership(session) {
   return !!(session && (session.orgRole === 'lead' || session.orgRole === 'cto' || session.orgRole === 'ceo'));
 }
-// Admin save: optimistic local save, then push to the shared bin so all users
+// Admin save: optimistic local save, then send it to the broker so all users
 // see the change on their next page load.
 //
-// It MERGES into the bin rather than replacing it. The bin also holds the broker
-// URL and token, the app URLs and the pinned quarter; writing a bare {trackers}
-// payload wiped all of them, and every new or reset device then loaded the Hub
-// with no planning-data connection. Same shape as adminSaveActiveQuarter.
+// The broker MERGES it into the Hub settings rather than replacing them (they
+// also hold the broker URL, the app URLs and the pinned quarter), records who
+// saved it and when, and checks that you are an admin. Same shape as
+// adminSaveActiveQuarter.
 function isAdminSession() { return !!(STATE.session && STATE.session.role === 'admin'); }
 async function adminSaveTrackers(trackers) {
   if (!isAdminSession()) { toast('Only admins can change division links', 'error'); throw new Error('Only admins can change division links'); }
   saveConfig({ trackers });
   try {
-    const existing = (await jbFetchHubConfig()) || {};
-    await jbSaveHubConfig(Object.assign({}, existing, {
-      version: existing.version || 1,
-      trackers,
-      updatedAt: new Date().toISOString(),
-      updatedBy: (STATE.session && STATE.session.email) || 'unknown'
-    }));
+    await hubSaveSettings({ trackers });
     toast('Division links saved and shared with everyone', 'success');
   } catch (err) {
     toast(`Saved locally; failed to share: ${err.message}`, 'error');
   }
 }
 // Admin save for the active quarter. Same optimistic-local-then-share shape as
-// adminSaveTrackers, and it MERGES into the existing bin payload rather than
-// replacing it: the bin also holds trackers and broker settings.
+// adminSaveTrackers; the broker merges it into the Hub settings.
 async function adminSaveActiveQuarter(quarter) {
   if (!isAdminSession()) { toast('Only admins can set the active quarter', 'error'); return; }
   const q = (quarter || '').trim();
@@ -2280,13 +2277,7 @@ async function adminSaveActiveQuarter(quarter) {
   saveConfig({ activeQuarter: q });
   STATE.config.activeQuarter = q;
   try {
-    const existing = (await jbFetchHubConfig()) || {};
-    await jbSaveHubConfig(Object.assign({}, existing, {
-      version: existing.version || 1,
-      activeQuarter: q,
-      updatedAt: new Date().toISOString(),
-      updatedBy: (STATE.session && STATE.session.email) || 'unknown'
-    }));
+    await hubSaveSettings({ activeQuarter: q });
     toast(q ? `Active quarter set to ${o3Quarter(q)} for all users` : 'Active quarter now follows the calendar', 'success');
   } catch (err) {
     toast(`Saved locally; failed to share: ${err.message}`, 'error');
@@ -2343,34 +2334,20 @@ function boardHiddenSet(boardId) {
   return new Set((p && Array.isArray(p.hidden)) ? p.hidden : []);
 }
 
-// ---- writes to the shared users bin -------------------------------------------
-// Every change to the users bin goes through updateUsersRecord: fetch the latest
-// record, apply the change to that copy, save it, one write at a time. Saving a
-// copy read earlier (when Settings opened, or by a save still in flight) put
-// back whatever had changed in between, including other people's tiles and PINs.
-// `mutate` may be async; it throws to abort, or returns false to skip the save.
-let _usersWriteQueue = Promise.resolve();
-function updateUsersRecord(mutate) {
-  const run = async () => {
-    const record = await jbFetchUsers();
-    if (!record || !Array.isArray(record.users)) throw new Error('Could not read the users list.');
-    if ((await mutate(record)) === false) return record;
-    await jbSaveUsers(record);
-    STATE.usersRecord = record;
-    return record;
-  };
-  const p = _usersWriteQueue.then(run, run);
-  _usersWriteQueue = p.catch(() => {});
-  return p;
-}
-// The signed-in person's own entry. If it has gone (removed meanwhile), nothing is saved.
+// ---- the signed-in person's own settings ----------------------------------------
+// `change` sets fields on an empty object, and the broker saves just those on
+// this person's own record (it takes only boardPrefs, configuredTiles,
+// groupingConfig, leadershipViewFilter and sectionDefaults), one save after
+// another on its side. This page sends one at a time too, so a quick change
+// and its undo arrive in order.
+let _prefsQueue = Promise.resolve();
 function updateMyUserRecord(change) {
-  const email = STATE.session && STATE.session.email;
-  return updateUsersRecord(rec => {
-    const me = findUser(rec, email);
-    if (!me) return false;
-    change(me);
-  });
+  const patch = {};
+  change(patch);
+  const run = () => hubCall('POST', '/hub/me/prefs', patch);
+  const p = _prefsQueue.then(run, run);
+  _prefsQueue = p.catch(() => {});
+  return p;
 }
 
 // Persist the hidden list for one board. Update the session first so the UI
@@ -4845,44 +4822,17 @@ function trackersConfigured() {
   return getConfiguredTrackers().length > 0;
 }
 // ─────────────────────────────────────────────────────────────────────────────
-// Shared hub config (Option C — tracker list lives in JSONBin, not localStorage).
+// Shared hub config (Option C — tracker list lives in the Hub settings, not localStorage).
 //
-// All users read from the hub config bin on load; admins write to it from the
-// Hub configuration UI. localStorage holds a last-known-good cache for resilience
-// when the bin is briefly unreachable.
+// All users read the Hub settings through the broker on load (hubFetchSettings,
+// signed in); admins change them from the Hub configuration UI. localStorage
+// holds a last-known-good cache for resilience when the broker is briefly
+// unreachable.
 // ─────────────────────────────────────────────────────────────────────────────
-async function jbFetchHubConfig() {
-  const cfg = STATE.config;
-  if (!cfg || !cfg.hubConfigBinId || !cfg.masterKey) return null;
-  const r = await fetch(`${JSONBIN_BASE}/${cfg.hubConfigBinId}/latest?_=${Date.now()}`, {
-    headers: { 'X-Master-Key': cfg.masterKey, 'X-Bin-Meta': 'false' },
-    cache: 'no-store'
-  });
-  if (r.status === 404) return null;     // bin not initialized yet
-  if (!r.ok) throw new Error(`Hub config fetch failed: ${r.status}`);
-  return r.json();
-}
-
-async function jbSaveHubConfig(payload) {
-  const cfg = STATE.config;
-  if (!cfg || !cfg.hubConfigBinId || !cfg.masterKey) throw new Error('Hub config bin not set');
-  const r = await fetch(`${JSONBIN_BASE}/${cfg.hubConfigBinId}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Master-Key': cfg.masterKey
-      // No X-Bin-Private header — including it causes new bins to be created
-      // instead of updating the existing one.
-    },
-    body: JSON.stringify(payload)
-  });
-  if (!r.ok) throw new Error(`Hub config save failed: ${r.status}`);
-  return r.json();
-}
 
 // localStorage-backed cache for the hub config. Falls back to this if the
-// live fetch fails (network, JSONBin slowdown). No TTL: a stale cache is
-// always better than no hub at all.
+// live fetch fails (network, broker or JSONBin slowdown). No TTL: a stale cache
+// is always better than no hub at all.
 const HUB_CONFIG_CACHE_KEY = 'hub_config_cache_v1';
 
 // A valid payload carries EITHER a tracker list or broker settings. The bin now
@@ -4896,7 +4846,7 @@ function _hubConfigUsable(data) {
 
 async function loadHubConfig() {
   try {
-    const data = await jbFetchHubConfig();
+    const data = await hubFetchSettings();
     if (_hubConfigUsable(data)) {
       try { localStorage.setItem(HUB_CONFIG_CACHE_KEY, JSON.stringify(data)); } catch {}
       return data;
@@ -5813,35 +5763,11 @@ function findUser(record, email) {
   const e = normaliseEmail(email);
   return (record.users || []).find(u => normaliseEmail(u.email) === e) || null;
 }
-async function createUserRecord(email, pin, role) {
-  const salt = generateSalt();
-  const pinHash = await deriveHash(pin, salt, STATE.config.pbkdf2Iterations);
-  return {
-    email: normaliseEmail(email),
-    role: role || 'user',
-    orgRole: 'ic',
-    leadDivisions: [],
-    leadUnits: [],
-    pinHash,
-    salt,
-    iterations: STATE.config.pbkdf2Iterations,
-    configuredTiles: [],
-    groupingConfig: { projects: [], leadership: [] },
-    leadershipViewFilter: ['objective'],
-    createdAt: Date.now(),
-    lastLogin: null,
-    disabled: false
-  };
-}
-async function verifyPin(user, pin) {
-  if (!user || user.disabled) return false;
-  const iterations = user.iterations || STATE.config.pbkdf2Iterations;
-  const candidate = await deriveHash(pin, user.salt, iterations);
-  return constantTimeEqual(candidate, user.pinHash);
-}
-function makeSession(user, days) {
-  const now = Date.now();
-  const sessionDays = days != null ? days : STATE.config.sessionDays;
+// A session from the broker's sign-in: the person's record (normalised, with no
+// credentials) and the broker's signed token, its start and its end (30 days,
+// or a day when "Remember this device" was unticked). hub_session_v1 keeps the
+// fields it always had, so hub-auth-shim.js and the apps read it as before.
+function makeSession(user, signin) {
   return {
     email: user.email,
     role: user.role || 'user',
@@ -5859,9 +5785,10 @@ function makeSession(user, days) {
       : ['objective'],
     sectionDefaults: (user.sectionDefaults && typeof user.sectionDefaults === 'object' && !Array.isArray(user.sectionDefaults))
       ? Object.assign({}, user.sectionDefaults) : {},
-    issuedAt: now,
-    expiresAt: now + sessionDays * 24 * 60 * 60 * 1000,
-    tokenId: (crypto.randomUUID && crypto.randomUUID()) || generateSalt(8)
+    issuedAt: signin.issuedAt,
+    expiresAt: signin.expiresAt,
+    tokenId: (crypto.randomUUID && crypto.randomUUID()) || (Date.now().toString(36) + Math.random().toString(36).slice(2)),
+    token: signin.token
   };
 }
  
@@ -5874,8 +5801,15 @@ function showView(id) {
   if (el) el.classList.add('active');
 }
 function showError(elId, msg) {
+  showNotice(elId, msg, 'error');
+}
+// One message box, three looks: an error (red), a wait or a can't-check (amber),
+// or plain news such as a sign-in that ended (green).
+function showNotice(elId, msg, kind) {
   const el = document.getElementById(elId);
   if (!el) return;
+  el.classList.remove('inline-error', 'inline-warn', 'inline-info');
+  el.classList.add(kind === 'warn' ? 'inline-warn' : kind === 'info' ? 'inline-info' : 'inline-error');
   el.textContent = msg;
   el.style.display = msg ? 'flex' : 'none';
 }
@@ -5940,42 +5874,47 @@ function relativeTime(ts) {
  
  
 // ============================================================
-//  BOOTSTRAP FIRST ADMIN
+//  NO ACCOUNTS YET
 // ============================================================
-function bindBootstrapView() {
-  document.getElementById('bootstrap-save').addEventListener('click', async () => {
-    const email = document.getElementById('bootstrap-email').value;
-    const pin = document.getElementById('bootstrap-pin').value;
-    const pin2 = document.getElementById('bootstrap-pin2').value;
-    if (!normaliseEmail(email)) return showError('bootstrap-error', 'Enter a valid email.');
-    if (!pin || pin.length < STATE.config.pinMinLength) {
-      return showError('bootstrap-error', `PIN must be at least ${STATE.config.pinMinLength} digits.`);
-    }
-    if (pin !== pin2) return showError('bootstrap-error', 'PINs do not match.');
-    showError('bootstrap-error', '');
- 
-    const btn = document.getElementById('bootstrap-save');
+// An empty users bin no longer offers a form that makes whoever reached it an
+// admin. The first admin comes from the broker's setup script
+// (ops/hub_first_admin.py); Check again asks the broker once more.
+function bindNoAccountsView() {
+  const btn = document.getElementById('noaccounts-check');
+  btn.addEventListener('click', async () => {
     btn.disabled = true;
-    btn.textContent = 'Creating…';
+    btn.textContent = 'Checking…';
+    showError('noaccounts-error', '');
     try {
-      const user = await createUserRecord(email, pin, 'admin');
-      const record = STATE.usersRecord || { users: [], schemaVersion: SCHEMA_VERSION };
-      record.users = [user];
-      await jbSaveUsers(record);
-      STATE.usersRecord = record;
-      // Auto-login
-      user.lastLogin = Date.now();
-      record.users[0] = user;
-      await jbSaveUsers(record);
-      saveSession(makeSession(user));
-      enterHub();
-    } catch (e) {
-      console.warn('First admin save failed:', e);
-      showError('bootstrap-error', 'Could not save the user record.');
+      await showFirstView();
+    } finally {
       btn.disabled = false;
-      btn.textContent = 'Create admin and sign in';
+      btn.textContent = 'Check again';
     }
   });
+}
+// Signed out: the sign-in screen, or "No accounts yet" when the broker says the
+// users bin has nobody in it. A problem reaching the broker is said on the
+// sign-in screen, as before.
+async function showFirstView(notice) {
+  try {
+    const s = await hubCall('GET', '/hub/status', undefined, { signedOut: true });
+    if (!s.accounts) {
+      showView('noaccounts');
+      return;
+    }
+    showView('login');
+    focusLoginEmail();
+    if (notice) showNotice('login-error', notice, 'info');
+  } catch (e) {
+    const onEmpty = document.getElementById('view-noaccounts').classList.contains('active');
+    const where = onEmpty ? 'noaccounts-error' : 'login-error';
+    if (!onEmpty) {
+      showView('login');
+      focusLoginEmail();
+    }
+    showNotice(where, friendlyConnError(e), e.reason === 'unavailable' ? 'warn' : 'error');
+  }
 }
  
 // ============================================================
@@ -5990,17 +5929,13 @@ function focusLoginEmail() {
 // Connection problems get one plain sentence; the raw error goes to the console.
 function friendlyConnError(e) {
   console.warn('Hub connection problem:', e);
-  const m = (e && e.message) || '';
-  if (/Invalid bin or master key/.test(m)) return m;
+  if (e && e.reason === 'unavailable') return 'The Hub can’t check PINs right now. Try again in a minute.';
+  if (e && e.reason === 'not-configured') return e.message;
   return 'Could not connect to the hub. Check your connection and try again.';
 }
 function bindLoginView() {
   const pinEl = document.getElementById('login-pin');
   const submit = async () => {
-    if (Date.now() < STATE.loginThrottleUntil) {
-      const wait = Math.ceil((STATE.loginThrottleUntil - Date.now()) / 1000);
-      return showError('login-error', `Wait ${wait}s before trying again.`);
-    }
     const email = document.getElementById('login-email').value;
     const pin = pinEl.value;
     const remember = document.getElementById('login-remember').checked;
@@ -6013,38 +5948,31 @@ function bindLoginView() {
     btn.disabled = true;
     btn.textContent = 'Signing in…';
     try {
-      const record = await jbFetchUsers();
-      STATE.usersRecord = record;
-      const user = findUser(record, email);
-      const ok = user && await verifyPin(user, pin);
-      if (!ok) {
-        STATE.loginThrottleUntil = Date.now() + STATE.config.failedLoginThrottleMs;
-        showError('login-error', 'Email or PIN is incorrect.');
-        pinEl.classList.add('is-bad');
-        pinEl.value = '';
-        btn.disabled = false;
-        btn.textContent = 'Sign in';
-        return;
-      }
-      // Update lastLogin (best-effort, non-blocking for UX), on a fresh copy.
-      const at = Date.now();
-      user.lastLogin = at;
-      updateUsersRecord(rec => {
-        const u = findUser(rec, user.email);
-        if (!u) return false;
-        u.lastLogin = at;
-      }).catch(err => console.warn('lastLogin update failed', err));
-
-      const days = remember ? STATE.config.sessionDays : 1;
-      saveSession(makeSession(user, days));
+      // The broker checks the PIN, counts wrong ones (with the portal's sign-in),
+      // and saves lastLogin itself.
+      const data = await hubCall('POST', '/hub/signin', { email, pin, remember }, { signedOut: true });
+      saveSession(makeSession(normaliseUserRecord(Object.assign({}, data.user)), data));
       btn.disabled = false;
       btn.textContent = 'Sign in';
       pinEl.value = '';
       enterHub();
     } catch (e) {
-      showError('login-error', friendlyConnError(e));
       btn.disabled = false;
       btn.textContent = 'Sign in';
+      if (e.reason === 'wrong' || e.reason === 'locked') {
+        pinEl.value = '';
+        if (e.reason === 'wrong') {
+          pinEl.classList.add('is-bad');
+          showError('login-error', `Email or PIN is incorrect. ${triesLeftText(e.data.left, e.data.lockMinutes)}`);
+        } else {
+          showNotice('login-error', lockedText(e.data), 'warn');
+        }
+        pinEl.focus();
+      } else if (e.reason === 'unavailable') {
+        showNotice('login-error', 'The Hub can’t check PINs right now. Try again in a minute.', 'warn');
+      } else {
+        showError('login-error', friendlyConnError(e));
+      }
     }
   };
   document.getElementById('login-submit').addEventListener('click', submit);
@@ -6086,10 +6014,13 @@ function enterHub() {
   renderHubChrome();
   renderTiles();
   installStatusRefresh();
-  // Shared config (broker url/token, execution app url) from the hub config bin.
+  // Shared config (broker url/token, execution app url) from the Hub settings,
+  // through the broker.
   refreshHubConfig().catch(err => {
     console.warn('Hub config refresh failed; using cached/local config.', err);
   });
+  // Whether this sign-in still stands, and this person's roles as they are now.
+  refreshSessionFromBroker();
   // RDCore + the portfolio from the broker. A failure is remembered and shown,
   // rather than leaving the objective sections silently empty.
   // Run __rdDiag() in the console to inspect what loaded.
@@ -6149,7 +6080,8 @@ async function refreshHubConfig() {
 }
  
 // Status refresh: 5-minute interval + immediate refresh on tab focus.
-// Pauses while the tab is hidden to avoid wasting JSONBin quota.
+// Pauses while the tab is hidden to avoid wasting JSONBin quota. Each refresh
+// also asks the broker whether this sign-in still stands.
 const STATUS_REFRESH_MS = 5 * 60 * 1000;
 function installStatusRefresh() {
   if (STATE._refreshInstalled) return;
@@ -6164,6 +6096,7 @@ function installStatusRefresh() {
         // window.RDCore, so this refetches the documents but not the engine.
         o3LoadBroker();
         refreshHubConfig().catch(() => {});
+        refreshSessionFromBroker();
       }
     }, STATUS_REFRESH_MS);
   };
@@ -6177,7 +6110,10 @@ function installStatusRefresh() {
     if (document.visibilityState === 'visible') {
       // Tab regained focus — re-pull in case the portfolio moved while hidden.
       // On failure the last-loaded portfolio stays in STATE and still renders.
-      if (STATE.session && document.getElementById('view-hub').classList.contains('active')) o3LoadBroker();
+      if (STATE.session && document.getElementById('view-hub').classList.contains('active')) {
+        o3LoadBroker();
+        refreshSessionFromBroker();
+      }
       start();
     } else {
       stop();
@@ -6227,8 +6163,6 @@ function renderHubChrome() {
   set('drawer-email', s.email);
   set('drawer-role-line', [s.role === 'admin' ? 'Admin' : 'User', ORG_ROLE_LABEL[s.orgRole] || '',
                            `signed in ${relativeTime(s.issuedAt)}`].filter(Boolean).join(' · '));
-  const bin = (STATE.config && STATE.config.usersBinId) || '';
-  set('drawer-bin-id', bin ? (bin.length > 12 ? bin.slice(0, 8) + '…' + bin.slice(-4) : bin) : '—');
   const trackers = getConfiguredTrackers();
   set('drawer-tracker-summary', trackers.length ? trackers.map(t => t.name).join(', ') : 'none configured');
   // Users and Hub configuration are admin-only — the section and its saves.
@@ -9219,7 +9153,20 @@ function _leadCount(user) {
 async function renderUserList() {
   const list = document.getElementById('drawer-user-list');
   list.innerHTML = '<div class="tiny muted" style="display:flex;align-items:center;gap:8px;padding: 10px 0;"><span class="spinner"></span>Loading users…</div>';
-  const record = await jbFetchUsers();
+  let record;
+  try {
+    // The broker sends the list to admins only, without anyone's credentials.
+    record = { users: normaliseUsers((await hubCall('GET', '/hub/users')).users) };
+  } catch (e) {
+    if (e.reason === 'ended') return;
+    list.innerHTML = '';
+    const note = document.createElement('div');
+    note.className = 'inline-error';
+    note.style.margin = '6px 0 0';
+    note.textContent = e.reason === 'offline' ? e.message : (e.reason === 'unavailable' ? 'The Hub can’t reach its users list right now. Try again in a minute.' : e.message);
+    list.appendChild(note);
+    return;
+  }
   STATE.usersRecord = record;
   list.innerHTML = '';
   const me = STATE.session && STATE.session.email;
@@ -9265,30 +9212,28 @@ async function handleUserAction(action, email) {
   } else if (action === 'toggle') {
     const disable = !user.disabled;      // what the button offered
     try {
-      await updateUsersRecord(rec => {
-        const u = findUser(rec, email);
-        if (!u) throw new Error(`${email} is no longer in the users list.`);
-        u.disabled = disable;
-      });
-      toast(`${email} ${disable ? 'disabled' : 'enabled'}`, 'success');
+      // The broker refuses to disable the Hub's last admin, and ends a disabled
+      // person's sign-ins, the portal's included.
+      await hubCall('POST', '/hub/users/disable', { email, disabled: disable });
+      toast(disable ? `${email} disabled and signed out` : `${email} enabled`, 'success');
     } catch (e) {
+      if (e.reason === 'ended') return;
       toast(e.message || 'Save failed', 'error');
     }
     renderUserList();
   } else if (action === 'delete') {
     confirmModal({
       title: `Remove ${escText(email)}?`,
-      body: 'This deletes the account permanently. A session they already have keeps working until it expires.',
+      body: 'This deletes the account permanently and signs them out of the Hub and the portal.',
       confirmText: 'Remove',
       danger: true,
       onConfirm: async () => {
         try {
-          await updateUsersRecord(rec => {
-            rec.users = rec.users.filter(u => normaliseEmail(u.email) !== normaliseEmail(email));
-          });
+          await hubCall('POST', '/hub/users/remove', { email });
           toast(`${email} removed`, 'success');
           renderUserList();
         } catch (e) {
+          if (e.reason === 'ended') return;
           toast(e.message || 'Save failed', 'error');
           renderUserList();
         }
@@ -9482,37 +9427,18 @@ function readOrgRoleField() {
   return { orgRole, leadDivisions, leadUnits };
 }
 
-// Demote any existing CTO other than `exceptEmail` to IC. Mutates `record`.
-function enforceSingleCTO(record, exceptEmail) {
-  const except = exceptEmail ? normaliseEmail(exceptEmail) : null;
-  const demoted = [];
-  (record.users || []).forEach(u => {
-    if (u.orgRole === 'cto' && normaliseEmail(u.email) !== except) {
-      u.orgRole = 'ic';
-      // Clear both scopes: a demoted officer later promoted must not inherit
-      // what they held before.
-      u.leadDivisions = [];
-      u.leadUnits = [];
-      demoted.push(u.email);
-    }
-  });
-  return demoted;
-}
-
-// Exactly one CEO, mirroring enforceSingleCTO. Promoting a new CEO demotes any
-// other. CEO and CTO are independent single-holder roles.
-function enforceSingleCEO(record, exceptEmail) {
-  const except = exceptEmail ? normaliseEmail(exceptEmail) : null;
-  const demoted = [];
-  (record.users || []).forEach(u => {
-    if (u.orgRole === 'ceo' && normaliseEmail(u.email) !== except) {
-      u.orgRole = 'ic';
-      u.leadDivisions = [];
-      u.leadUnits = [];
-      demoted.push(u.email);
-    }
-  });
-  return demoted;
+// The roles the add and edit boxes send: a lead's divisions, the CTO's units,
+// and the CEO's company scope, worked out here from the live portfolio. The
+// broker keeps one CTO and one CEO (moving any other back to IC, both scopes
+// cleared) and says whom it moved.
+function rolesForBroker(isAdmin, orgRole, leadDivisions, leadUnits) {
+  const cs = orgRole === 'ceo' ? ceoScope() : null;
+  return {
+    role: isAdmin ? 'admin' : 'user',
+    orgRole,
+    leadDivisions: orgRole === 'lead' ? leadDivisions : (cs ? cs.leadDivisions : []),
+    leadUnits: orgRole === 'cto' ? leadUnits : (cs ? cs.leadUnits : [])
+  };
 }
 
 function openAddUserModal() {
@@ -9550,8 +9476,7 @@ function openAddUserModal() {
     if (!pin || pin.length < STATE.config.pinMinLength) {
       return showError('add-user-error', `PIN must be at least ${STATE.config.pinMinLength} digits.`);
     }
-    const record = STATE.usersRecord || await jbFetchUsers();
-    if (findUser(record, email)) {
+    if (STATE.usersRecord && findUser(STATE.usersRecord, email)) {
       return showError('add-user-error', 'A user with that email already exists.');
     }
     showError('add-user-error', '');
@@ -9559,26 +9484,18 @@ function openAddUserModal() {
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      const user = await createUserRecord(email, pin, isAdmin ? 'admin' : 'user');
-      user.orgRole = orgRole;
-      const _cs = orgRole === 'ceo' ? ceoScope() : null;
-      user.leadDivisions = orgRole === 'lead' ? leadDivisions : (_cs ? _cs.leadDivisions : []);
-      user.leadUnits = orgRole === 'cto' ? leadUnits : (_cs ? _cs.leadUnits : []);
-      // Single-holder enforcement: promoting to CTO or CEO demotes any prior one.
-      let demoted = [];
-      await updateUsersRecord(rec => {
-        if (findUser(rec, email)) throw new Error('A user with that email already exists.');
-        demoted = orgRole === 'cto' ? enforceSingleCTO(rec, email)
-                : orgRole === 'ceo' ? enforceSingleCEO(rec, email) : [];
-        rec.users.push(user);
-      });
+      // The broker hashes the PIN, refuses an email already there, and keeps one CTO and one CEO.
+      const data = await hubCall('POST', '/hub/users/add',
+        Object.assign({ email: normaliseEmail(email), pin }, rolesForBroker(isAdmin, orgRole, leadDivisions, leadUnits)));
+      const demoted = data.demoted || [];
       const msg = demoted.length
-        ? `${user.email} added; ${demoted.join(', ')} demoted to IC`
-        : `${user.email} added`;
+        ? `${data.user.email} added; ${demoted.join(', ')} demoted to IC`
+        : `${data.user.email} added`;
       toast(msg, 'success');
       closeModal();
       renderUserList();
     } catch (e) {
+      if (e.reason === 'ended') return;
       showError('add-user-error', e.message || 'Save failed.');
       btn.disabled = false;
       btn.textContent = 'Add user';
@@ -9610,19 +9527,11 @@ function openEditUserModal(user) {
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      let target = null, demoted = [];
-      await updateUsersRecord(record => {
-        target = findUser(record, user.email);
-        if (!target) throw new Error('User no longer exists.');
-        target.role = isAdmin ? 'admin' : 'user';
-        target.orgRole = orgRole;
-        const _cs = orgRole === 'ceo' ? ceoScope() : null;
-        target.leadDivisions = orgRole === 'lead' ? leadDivisions : (_cs ? _cs.leadDivisions : []);
-        target.leadUnits = orgRole === 'cto' ? leadUnits : (_cs ? _cs.leadUnits : []);
-        // Single-holder enforcement — only when promoting THIS user to CTO or CEO.
-        demoted = orgRole === 'cto' ? enforceSingleCTO(record, target.email)
-                : orgRole === 'ceo' ? enforceSingleCEO(record, target.email) : [];
-      });
+      // The broker refuses to leave the Hub without an admin, and keeps one CTO and one CEO.
+      const data = await hubCall('POST', '/hub/users/edit',
+        Object.assign({ email: user.email }, rolesForBroker(isAdmin, orgRole, leadDivisions, leadUnits)));
+      const target = normaliseUserRecord(Object.assign({}, data.user));
+      const demoted = data.demoted || [];
       // If the edited user is the current user, refresh the session so the
       // new objectives/leadership take effect immediately.
       if (STATE.session && normaliseEmail(STATE.session.email) === normaliseEmail(target.email)) {
@@ -9643,6 +9552,7 @@ function openEditUserModal(user) {
       closeModal();
       renderUserList();
     } catch (e) {
+      if (e.reason === 'ended') return;
       showError('edit-user-error', e.message || 'Save failed.');
       btn.disabled = false;
       btn.textContent = 'Save changes';
@@ -9653,7 +9563,7 @@ function openEditUserModal(user) {
 function openResetPinModal(user) {
   openModal(`
     <h3>Reset PIN for ${escText(user.email)}</h3>
-    <p class="intro">Share it with them out-of-band; they can change it after signing in.</p>
+    <p class="intro">They’re signed out of the Hub and the portal. Share the new PIN with them in person; they can change it after signing in.</p>
     <div id="reset-pin-error" class="inline-error" style="display: none;"></div>
     <label class="field">
       <span class="label-row">New PIN (6+ digits)</span>
@@ -9674,20 +9584,19 @@ function openResetPinModal(user) {
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      const salt = generateSalt();
-      const iterations = STATE.config.pbkdf2Iterations;
-      const pinHash = await deriveHash(pin, salt, iterations);
-      await updateUsersRecord(record => {
-        const target = findUser(record, user.email);
-        if (!target) throw new Error('User no longer exists.');
-        target.salt = salt;
-        target.iterations = iterations;
-        target.pinHash = pinHash;
-      });
-      toast(`PIN reset for ${user.email}`, 'success');
+      // The broker hashes the new PIN and ends every sign-in that person has.
+      const data = await hubCall('POST', '/hub/users/reset-pin', { email: user.email, pin });
+      if (data.token && STATE.session) {
+        // Your own PIN: this device stays signed in with the broker's new token.
+        STATE.session.token = data.token;
+        saveSession(STATE.session);
+      }
+      toast(data.token ? `PIN reset for ${user.email}. Your other devices are signed out.`
+                       : `PIN reset for ${user.email}. They’re signed out.`, 'success');
       closeModal();
       renderUserList();
     } catch (e) {
+      if (e.reason === 'ended') return;
       showError('reset-pin-error', e.message || 'Save failed.');
       btn.disabled = false;
       btn.textContent = 'Reset PIN';
@@ -9698,7 +9607,7 @@ function openResetPinModal(user) {
 function openChangePinModal() {
   openModal(`
     <h3>Change your PIN</h3>
-    <p class="intro">Confirm your current PIN, then choose a new one.</p>
+    <p class="intro">Confirm your current PIN, then choose a new one. Your other devices will be signed out.</p>
     <div id="change-pin-error" class="inline-error" style="display: none;"></div>
     <label class="field">
       <span class="label-row">Current PIN</span>
@@ -9718,8 +9627,10 @@ function openChangePinModal() {
     </div>
   `);
   document.querySelector('[data-act="cancel"]').addEventListener('click', closeModal);
+  const curEl = document.getElementById('changepin-current');
+  curEl.addEventListener('input', () => curEl.classList.remove('is-bad'));
   document.querySelector('[data-act="save"]').addEventListener('click', async () => {
-    const cur = document.getElementById('changepin-current').value;
+    const cur = curEl.value;
     const next = document.getElementById('changepin-new').value;
     const next2 = document.getElementById('changepin-new2').value;
     if (!next || next.length < STATE.config.pinMinLength) {
@@ -9730,28 +9641,33 @@ function openChangePinModal() {
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
-      const record = await jbFetchUsers();
-      STATE.usersRecord = record;
-      const me = findUser(record, STATE.session.email);
-      if (!me) throw new Error('Your account no longer exists.');
-      const ok = await verifyPin(me, cur);
-      if (!ok) {
-        showError('change-pin-error', 'Current PIN is incorrect.');
-        btn.disabled = false;
-        btn.textContent = 'Change PIN';
-        return;
+      // The broker checks the current PIN (wrong ones count, as at sign-in),
+      // saves the new one, ends this person's other sign-ins, and hands this
+      // device a new token so it stays signed in.
+      const data = await hubCall('POST', '/hub/me/pin', { current: cur, next });
+      if (STATE.session) {
+        STATE.session.token = data.token;
+        saveSession(STATE.session);
       }
-      const salt = generateSalt();
-      me.salt = salt;
-      me.iterations = STATE.config.pbkdf2Iterations;
-      me.pinHash = await deriveHash(next, salt, me.iterations);
-      await jbSaveUsers(record);
-      toast('PIN updated', 'success');
+      toast('PIN changed. Your other devices are signed out.', 'success');
       closeModal();
     } catch (e) {
-      showError('change-pin-error', e.message || 'Save failed.');
+      if (e.reason === 'ended') return;
       btn.disabled = false;
       btn.textContent = 'Change PIN';
+      if (e.reason === 'wrong') {
+        curEl.value = '';
+        curEl.classList.add('is-bad');
+        curEl.focus();
+        showError('change-pin-error', `Current PIN is incorrect. ${triesLeftText(e.data.left, e.data.lockMinutes)}`);
+      } else if (e.reason === 'locked') {
+        curEl.value = '';
+        showNotice('change-pin-error', lockedText(e.data), 'warn');
+      } else if (e.reason === 'unavailable') {
+        showNotice('change-pin-error', 'The Hub can’t check PINs right now. Your PIN hasn’t changed. Try again in a minute.', 'warn');
+      } else {
+        showError('change-pin-error', e.message || 'Save failed.');
+      }
     }
   });
 }
@@ -9762,35 +9678,27 @@ function openChangePinModal() {
 async function boot() {
   STATE.config = loadConfig();
   setLogoSrc();
-  bindBootstrapView();
+  bindNoAccountsView();
   bindLoginView();
   bindDrawer();
- 
-  // Have an active session? → straight to hub
-  STATE.session = loadSession();
-  if (STATE.session) {
+
+  // Have an active session? → straight to hub (which asks the broker whether it
+  // still stands). One from before the broker kept the sign-in has no token: it
+  // ends here, and the person signs in once more.
+  const session = loadSession();
+  if (session && session.token) {
+    STATE.session = session;
     enterHub();
     return;
   }
- 
-  // Otherwise, validate config and check for empty users
-  try {
-    const record = await jbFetchUsers();
-    STATE.usersRecord = record;
-    if (!record.users || record.users.length === 0) {
-      showView('bootstrap');
-    } else {
-      showView('login');
-      focusLoginEmail();
-    }
-  } catch (e) {
-    // Config is baked in, so this is a real connectivity/credential failure,
-    // not a missing-setup case. Surface it on the login screen rather than the
-    // deleted setup view.
-    showView('login');
-    focusLoginEmail();
-    showError('login-error', friendlyConnError(e));
+  let notice = '';
+  if (session) {
+    STATE.session = session;
+    clearSession();
+    notice = 'Your sign-in has ended. Sign in again.';
   }
+  // Otherwise the sign-in screen, or "No accounts yet" for an empty users bin.
+  await showFirstView(notice);
 }
  
 document.addEventListener('DOMContentLoaded', boot);
