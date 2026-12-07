@@ -1287,9 +1287,11 @@
             <i class="ti ti-apps" aria-hidden="true"></i><span class="o3-hlabel">Apps</span>
           </button>
           <div class="o3-menu" id="apps-menu-list" role="menu" hidden>
+            <a class="o3-menu-item" id="app-menu-mine" target="_blank" rel="noopener" role="menuitem"><i class="ti ti-inbox" aria-hidden="true"></i><span><b>My Projects app</b><small>Your objectives, experiments and tiles</small></span></a>
             <a class="o3-menu-item" id="app-menu-planning" target="_blank" rel="noopener" role="menuitem"><i class="ti ti-timeline" aria-hidden="true"></i><span><b>Planning app</b><small>Division plans and quarter Gantt</small></span></a>
             <a class="o3-menu-item" id="app-menu-execution" target="_blank" rel="noopener" role="menuitem"><i class="ti ti-checklist" aria-hidden="true"></i><span><b>Execution app</b><small>Objectives, gates and kanban boards</small></span></a>
             <a class="o3-menu-item" id="app-menu-sales" target="_blank" rel="noopener" role="menuitem"><i class="ti ti-businessplan" aria-hidden="true"></i><span><b>Sales app</b><small>Business-division objectives</small></span></a>
+            <a class="o3-menu-item" id="app-menu-orders" target="_blank" rel="noopener" role="menuitem"><i class="ti ti-package" aria-hidden="true"></i><span><b>Orders app</b><small>Orders and shipments, by product type</small></span></a>
             <a class="o3-menu-item" id="app-menu-design" target="_blank" rel="noopener" role="menuitem"><i class="ti ti-vector-bezier-2" aria-hidden="true"></i><span><b>Product design app</b><small>Products, models and specs</small></span></a>
           </div>
         </div>
@@ -1456,6 +1458,9 @@ const CONFIG_DEFAULTS = {
   activeQuarter: '',
   // Product design app — header icon target.
   designAppUrl: 'https://celadynestaller.github.io/rd-gantt-v2/product_designer.html',
+  // My Projects and Orders apps (December 7): the Apps menu's links, as for the design app.
+  myProjectsAppUrl: 'https://celadynestaller.github.io/rd-gantt-v2/my_projects.html',
+  ordersAppUrl: 'https://celadynestaller.github.io/rd-gantt-v2/orders_app.html',
   // Where per-division Gantt tiles point. The planning app renders a division's
   // Gantt from ?present&division=&tab=gantt&ganttquarter=1, so the tile is
   // derived from the division id — no per-division URL to store.
@@ -6166,9 +6171,11 @@ function renderHubChrome() {
     const cfg = STATE.config || {};
     const tok = (cfg.brokerToken || '').trim();
     const withTok = (u) => { if (!u) return ''; const b = u.trim(); if (!b) return ''; return b + (tok ? (b.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tok) : ''); };
-    [['planning', cfg.planningAppUrl],
+    [['mine', cfg.myProjectsAppUrl],
+     ['planning', cfg.planningAppUrl],
      ['execution', cfg.executionAppUrl],
      ['sales', cfg.salesAppUrl],
+     ['orders', cfg.ordersAppUrl],
      ['design', cfg.designAppUrl]].forEach(([key, url]) => {
       const href = withTok(url);
       const el = document.getElementById('app-menu-' + key);
