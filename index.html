@@ -189,6 +189,7 @@
   }
   .brand-mark img { width: 100%; height: 100%; object-fit: contain; background: #FFFFFF; }
   .brand-mark .fallback { font-size: 19px; line-height: 1; display: grid; place-items: center; }
+  .brand-mark svg { display: block; width: 100%; height: 100%; }
   .brand-name { font-size: 16px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
 
   /* ---- auth views (boot, first admin, sign in) ------------------------ */
@@ -340,8 +341,29 @@
   .o3-attn-who { font-size: 12.5px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .o3-attn-title { font-size: 17px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
   .o3-attn-meta { color: var(--ink2); }
-  .o3-skel { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #D3E1D9, #E2ECE6, #D3E1D9); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; }
+  /* Placeholders breathe on the same 2.2 s beat as the loading card, in the
+     shape of what replaces them, so nothing jumps when the objectives arrive. */
+  .o3-skel { display: block; height: 12px; border-radius: 7px; background: #E1E9E4; animation: o3-breathe 2.2s ease-in-out infinite; }
+  .o3-skel.on-band { background: #C8D9CF; }
+  @keyframes o3-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
   @keyframes shimmer { to { background-position: -200% 0; } }
+  .o3-skel-head { max-width: 880px; font-size: clamp(30px, 6.4vw, 48px); padding: .155em 0; display: flex; flex-direction: column; gap: .31em; }
+  .o3-skel-head .o3-skel { height: .75em; border-radius: 10px; }
+  .o3-skel-sub { max-width: 720px; margin-top: 14px; font-size: 17px; padding: .41em 0; display: flex; flex-direction: column; gap: .78em; }
+  .o3-skel-sub .o3-skel { height: .76em; }
+  .o3-skel-card { pointer-events: none; }
+  .o3-skel-card .o3-skel-pill { width: 140px; height: 24px; border-radius: 999px; }
+  .o3-skel-lines { display: flex; flex-direction: column; justify-content: center; gap: 7px; height: 44px; }
+  .o3-skel-lines .o3-skel { height: 15px; }
+  .o3-skel-meta { display: flex; align-items: center; height: 21px; }
+  .o3-skel-meta .o3-skel { height: 11px; }
+  .o3-st-skel { display: inline-block; vertical-align: middle; width: 150px; height: 11px; }
+  .o3-skel-obj { padding: 22px 24px; border-radius: 18px; background: var(--surf); border: 1px solid var(--line2); display: flex; flex-direction: column; gap: 14px; }
+  .o3-skel-row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+  .o3-skel-gap { flex: 1; }
+  .o3-skel-obj .o3-skel-title { height: 19px; }
+  .o3-skel-stats { gap: 30px; margin-top: 4px; }
+  .o3-skel-stat { display: flex; flex-direction: column; gap: 9px; }
   .o3-statusline { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; color: var(--band-tx); }
   .o3-statusline li { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .o3-statusline .o3-si {
@@ -1198,6 +1220,106 @@
     .qitem .meta { flex: none; }
     .toast { max-width: calc(100vw - 24px); }
   }
+
+  /* ---- loading card (December 2026) ------------------------------------
+     One card over the frosted page while the hub first loads: the logo's
+     four blocks light in turn (Build), one line says what is loading and a
+     bar fills. It fades in 0.3 s after the page starts, so a quick load
+     never shows it. Reloads use the header logo instead. */
+  .hl { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; }
+  .hl-veil { position: absolute; inset: 0; background: rgba(226, 235, 230, .62);
+    -webkit-backdrop-filter: blur(9px) saturate(1.05); backdrop-filter: blur(9px) saturate(1.05); }
+  .hl-card {
+    position: relative; width: 360px; max-width: 100%; padding: 40px 36px 34px; border-radius: 24px;
+    background: var(--surf); border: 1px solid var(--line2);
+    box-shadow: 0 30px 70px rgba(23, 34, 29, .16), 0 2px 8px rgba(23, 34, 29, .05);
+    display: flex; flex-direction: column; align-items: center; text-align: center; outline: none;
+    animation: hl-in .42s cubic-bezier(.2, .8, .2, 1) .3s both;
+  }
+  .hl[data-state="slow"] .hl-card { width: 392px; }
+  .hl[data-state="failed"] .hl-card { width: 440px; padding: 36px 32px 28px; }
+  @keyframes hl-in { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } }
+  .hl.is-leaving { pointer-events: none; }
+  .hl.is-leaving .hl-veil { animation: hl-fade .42s ease .06s both; }
+  .hl.is-leaving .hl-card { animation: hl-out .3s cubic-bezier(.4, 0, .2, 1) both; }
+  .hl.is-leaving.quiet .hl-card { animation: none; opacity: 0; }
+  @keyframes hl-fade { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes hl-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.96) translateY(6px); } }
+  .hl-mark {
+    position: relative; width: 72px; height: 72px; flex: none; border-radius: 34.4%;
+    box-shadow: 0 0 0 1px rgba(23, 34, 29, .07), 0 10px 26px rgba(23, 34, 29, .10);
+  }
+  .hl-mark svg { display: block; width: 100%; height: 100%; }
+  /* Build: the four blocks light in turn, hold, then dim in the same order.
+     The header logo does the same while objectives reload. */
+  .is-building .lg-p { animation: hl-build 2.4s ease-in-out infinite; }
+  .is-building .lg-p2 { animation-delay: .15s; }
+  .is-building .lg-p3 { animation-delay: .3s; }
+  .is-building .lg-p4 { animation-delay: .45s; }
+  .is-building.is-slow .lg-p { animation-duration: 3.6s; }
+  .is-building.is-slow .lg-p2 { animation-delay: .225s; }
+  .is-building.is-slow .lg-p3 { animation-delay: .45s; }
+  .is-building.is-slow .lg-p4 { animation-delay: .675s; }
+  @keyframes hl-build { 0% { opacity: .14; } 14% { opacity: 1; } 68% { opacity: 1; } 86%, 100% { opacity: .14; } }
+  .hl-mark.is-stopped .lg-p { opacity: .22; }
+  .hl-badge {
+    position: absolute; right: -7px; bottom: -7px; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--bad); color: #FFFFFF; display: grid; place-items: center; font-size: 16px; box-shadow: 0 0 0 3px var(--surf);
+  }
+  .hl-title { margin: 24px 0 0; font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+  .hl[data-state="failed"] .hl-title { margin-top: 22px; }
+  .hl-say { margin: 6px 0 0; min-height: 21px; color: var(--ink3); font-size: 14px; }
+  .hl-body { margin: 8px 0 0; color: var(--ink2); font-size: 14.5px; line-height: 1.55; }
+  .hl-wait { margin: 16px 0 0; display: flex; align-items: center; gap: 6px; color: var(--ink3); font-size: 13px; }
+  .hl-wait i { font-size: 15px; }
+  .hl-bar { display: block; width: 200px; max-width: 100%; height: 4px; margin-top: 22px; border-radius: 2px; background: var(--hair); overflow: hidden; }
+  .hl-bar > span {
+    position: relative; display: block; height: 100%; border-radius: 2px; background: var(--jade); overflow: hidden;
+    transform: scaleX(.06); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.3, .7, .4, 1);
+  }
+  .hl-bar.is-stalled { width: 220px; margin-top: 12px; }
+  .hl-bar.is-stalled > span::after {
+    content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+    animation: hl-glint 1.8s ease-in-out infinite;
+  }
+  @keyframes hl-glint { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .hl-go { margin-top: 26px; height: 44px; border-radius: 12px; font-size: 14.5px; }
+  .hl-go i { font-size: 17px; }
+  .hl-foot { margin: 10px 0 0; color: var(--ink3); font-size: 12.5px; }
+  .hl-detail { margin-top: 18px; width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--pill); text-align: left; display: flex; flex-direction: column; gap: 4px; }
+  .hl-detail-h { font-size: 12px; font-weight: 600; color: var(--ink2); }
+  .hl-detail code { font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+  .hl-detail p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+  .hl-actions { margin-top: 22px; width: 100%; display: flex; gap: 10px; }
+  .hl-actions .btn { flex: 1 1 0; height: 44px; border-radius: 12px; font-size: 14.5px; }
+  @media (max-width: 420px) {
+    .hl-card, .hl[data-state="failed"] .hl-card { padding: 34px 22px 26px; }
+    .hl-actions { flex-direction: column-reverse; }
+  }
+  /* "Updating objectives", beside the section title while a reload someone asked for runs. */
+  .o3-updating { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--jade-t); color: var(--jade-tx); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  /* The objectives rise into place as the card leaves. */
+  #view-hub.o3-reveal .o3-headline, #view-hub.o3-reveal .o3-sub, #view-hub.o3-reveal .o3-attn > *,
+  #view-hub.o3-reveal .o3-statusline, #view-hub.o3-reveal #tile-sections > section { animation: o3-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+  #view-hub.o3-reveal .o3-sub { animation-delay: .06s; }
+  #view-hub.o3-reveal .o3-attn > :nth-child(1) { animation-delay: .1s; }
+  #view-hub.o3-reveal .o3-attn > :nth-child(2) { animation-delay: .15s; }
+  #view-hub.o3-reveal .o3-attn > :nth-child(n+3) { animation-delay: .2s; }
+  #view-hub.o3-reveal .o3-statusline { animation-delay: .24s; }
+  #view-hub.o3-reveal #tile-sections > section:nth-child(1) { animation-delay: .28s; }
+  #view-hub.o3-reveal #tile-sections > section:nth-child(2) { animation-delay: .34s; }
+  #view-hub.o3-reveal #tile-sections > section:nth-child(n+3) { animation-delay: .4s; }
+  @keyframes o3-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .is-building .lg-p, .o3-skel, .hl-bar.is-stalled > span::after { animation: none; }
+    .hl-card { animation-name: hl-show; }
+    .hl.is-leaving .hl-card { animation: hl-fade .2s linear both; }
+    .hl.is-leaving.quiet .hl-card { animation: none; opacity: 0; }
+    .hl-bar > span { transition: none; }
+    #view-hub.o3-reveal .o3-headline, #view-hub.o3-reveal .o3-sub, #view-hub.o3-reveal .o3-attn > *,
+    #view-hub.o3-reveal .o3-statusline, #view-hub.o3-reveal #tile-sections > section { animation: none; }
+  }
+  @keyframes hl-show { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -1206,9 +1328,21 @@
 <!-- BOOT / LOADING                                                -->
 <!-- ============================================================ -->
 <div id="view-boot" class="view active">
-  <div class="center-shell">
-    <div class="boot-card" role="status"><span class="spinner"></span><span>Loading the hub&hellip;</span></div>
-  </div>
+  <div class="center-shell"></div>
+</div>
+
+<!-- ============================================================ -->
+<!-- LOADING CARD: covers the page until the hub's first load is   -->
+<!-- done. It fades in 0.3 s in, so a quick load never shows it.   -->
+<!-- ============================================================ -->
+<div id="hub-loader" class="hl" data-state="loading">
+  <div class="hl-veil"></div>
+  <section class="hl-card" id="hl-card" aria-labelledby="hl-title" aria-busy="true" tabindex="-1">
+    <span class="hl-mark is-building"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" rx="33" fill="#FFFFFF"/><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"/><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"/><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"/><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"/></g></svg></span>
+    <h2 class="hl-title" id="hl-title">Getting your hub ready</h2>
+    <p class="hl-say" id="hl-say" role="status">Checking your sign-in</p>
+    <span class="hl-bar" aria-hidden="true"><span id="hl-bar"></span></span>
+  </section>
 </div>
 
 <!-- ============================================================ -->
@@ -1219,7 +1353,7 @@
   <div class="center-shell">
     <div class="auth-card">
       <div class="brand">
-        <span class="brand-mark"><span class="fallback"><i class="ti ti-atom-2" aria-hidden="true"></i></span></span>
+        <span class="brand-mark"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"/><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"/><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"/><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"/><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"/></g></svg></span>
         <span class="brand-name">Celadyne Hub</span>
       </div>
       <h1>No accounts yet</h1>
@@ -1238,7 +1372,7 @@
   <div class="center-shell">
     <div class="auth-card">
       <div class="brand">
-        <span class="brand-mark"><span class="fallback"><i class="ti ti-atom-2" aria-hidden="true"></i></span></span>
+        <span class="brand-mark"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"/><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"/><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"/><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"/><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"/></g></svg></span>
         <span class="brand-name">Celadyne Hub</span>
       </div>
       <h1>Sign in</h1>
@@ -1269,7 +1403,7 @@
   <header class="o3-header">
     <div class="o3-header-in">
       <a class="brand" href="#" id="o3-home" aria-label="Celadyne Hub, back to top">
-        <span class="brand-mark"><span class="fallback"><i class="ti ti-atom-2" aria-hidden="true"></i></span></span>
+        <span class="brand-mark"><svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" fill="#FFFFFF"/><g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd"><path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"/><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"/><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"/><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"/></g></svg></span>
         <span class="brand-name">Celadyne Hub</span>
       </a>
       <div class="o3-search" id="o3-search" role="search">
@@ -4953,13 +5087,15 @@ function loadEngine() {
 // Fetch the portfolio, then one EXEC doc per division it declares. The doc set
 // is self-describing — portfolio.divisions IS the list — so adding a division
 // needs no Hub change.
-async function loadPortfolio() {
+async function loadPortfolio(gen) {
   const pf = await brokerGet('portfolio');
   if (!pf || !pf.doc) throw new Error('portfolio document not found on the broker');
   const portfolio = pf.doc;
   const versions = { portfolio: pf.version };
   const divisions = Array.isArray(portfolio.divisions) ? portfolio.divisions : [];
   const execDocs = {}, specDocs = {};
+  let divisionsDone = 0;
+  hlProgress(gen, 'objectives', 0, divisions.length);
   // The Orders document, read alongside: key results can read the customer
   // orders, and the engine reads them only from the source a page registers
   // (below). Without it those KPIs have no value, their key results no score,
@@ -4973,6 +5109,7 @@ async function loadPortfolio() {
     return null;
   });
   await Promise.all(divisions.map(async d => {
+   try {
     if (!d || !d.id) return;
     // R&D divisions execute in EXEC-<div> (+ SPEC-<div> for the designer spec);
     // business divisions execute in BIZ-<div> — a SEPARATE namespace written by
@@ -5005,6 +5142,9 @@ async function loadPortfolio() {
     } catch (err) {
       console.warn(`[rd] no ${specId} (KPIs inheriting from specs will not resolve):`, err);
     }
+   } finally {
+    hlProgress(gen, 'objectives', ++divisionsDone, divisions.length);
+   }
   }));
   STATE.portfolio = portfolio;
   // Keyed by BARE division id, matching the apps' execMap() (they strip 'EXEC-').
@@ -5041,9 +5181,12 @@ async function loadPortfolio() {
   return portfolio;
 }
 
-async function loadBrokerData() {
+// gen: which load this is, so the loading card follows only the newest one.
+async function loadBrokerData(gen) {
+  hlProgress(gen, 'planning');
   await loadEngine();
-  await loadPortfolio();
+  await loadPortfolio(gen);
+  hlProgress(gen, 'briefing');
   return STATE.portfolio;
 }
 
@@ -5822,6 +5965,8 @@ function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   const el = document.getElementById('view-' + id);
   if (el) el.classList.add('active');
+  // Sign in, or "No accounts yet": the loading card has nothing more to wait for.
+  if (id !== 'hub' && id !== 'boot') hlEnd();
 }
 function showError(elId, msg) {
   showNotice(elId, msg, 'error');
@@ -5859,11 +6004,14 @@ function initialsFor(email) {
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return local.slice(0, 2).toUpperCase();
 }
+// The brand marks draw the logo inline (December 2026), so the header can
+// play the loading card's Build pulse; logoPath only fills a mark that has no
+// drawing of its own.
 function setLogoSrc() {
   const path = STATE.config && STATE.config.logoPath;
   if (!path) return;
   document.querySelectorAll('.brand-mark').forEach(mark => {
-    if (mark.querySelector('img')) return;
+    if (mark.querySelector('img, svg')) return;
     const fallback = mark.querySelector('.fallback');
     const img = document.createElement('img');
     img.src = path;
@@ -6032,14 +6180,23 @@ function enterHub() {
   _o3Menu = null;
   if (STATE.editMode) setEditMode(false);
   showView('hub');
+  // A first load (the page's own, or one after signing in) happens under the
+  // loading card; with objectives already on screen the reload is quiet.
+  const firstLoad = !(STATE.portfolio && window.RDCore);
+  if (firstLoad) {
+    if (!HL.active) hlBegin(false);
+    hlStep('planning');
+  } else {
+    hlEnd();
+  }
   // Chrome, the briefing frame and the links paint immediately; objectives
   // arrive when the broker responds.
   renderHubChrome();
   renderTiles();
   installStatusRefresh();
   // Shared config (broker url/token, execution app url) from the Hub settings,
-  // through the broker.
-  refreshHubConfig().catch(err => {
+  // through the broker. Kept, so the loading card can wait for a token it brings.
+  STATE._hubConfigP = refreshHubConfig().catch(err => {
     console.warn('Hub config refresh failed; using cached/local config.', err);
   });
   // Whether this sign-in still stands, and this person's roles as they are now.
@@ -6048,7 +6205,7 @@ function enterHub() {
   // rather than leaving the objective sections silently empty.
   // Run __rdDiag() in the console to inspect what loaded.
   if (STATE.portfolio && window.RDCore) renderTiles();
-  o3LoadBroker();
+  o3LoadBroker(false, { initial: firstLoad });
 }
 
 async function refreshHubConfig() {
@@ -6080,7 +6237,7 @@ async function refreshHubConfig() {
     // re-scopes every section, and a new broker address or token means the
     // objectives on screen came from somewhere else.
     renderHubChrome();
-    if (brokerPatch.brokerUrl || brokerPatch.brokerToken) o3LoadBroker();
+    if (brokerPatch.brokerUrl || brokerPatch.brokerToken) o3LoadBroker(false, { reason: 'config' });
     else renderTiles();
   }
 
@@ -7762,7 +7919,7 @@ function o3AttnCard(c) {
 function o3StatusLineHtml(tools) {
   const ids = [['safety-checkin', 'shield-check'], ['time-off', 'calendar-time'], ['feedback-review', 'clipboard-text']];
   const items = ids.filter(([id]) => tools.some(t => t.id === id)).map(([id, icon]) =>
-    `<li class="loading" data-stline="${id}"><span class="o3-si">${o3Ico(icon)}</span><span class="o3-st" data-status="${id}">Checking…</span></li>`);
+    `<li class="loading" data-stline="${id}"><span class="o3-si">${o3Ico(icon)}</span><span class="o3-st" data-status="${id}"><span class="sr-only">Checking…</span><span class="o3-skel on-band o3-st-skel" aria-hidden="true"></span></span></li>`);
   return items.length ? `<ul class="o3-statusline" aria-label="Your status">${items.join('')}</ul>` : '';
 }
 function o3BriefingHtml(mineTiles, teamTiles, tools) {
@@ -7777,9 +7934,13 @@ function o3BriefingHtml(mineTiles, teamTiles, tools) {
       return dateLine + `<h1 class="o3-headline" id="o3-headline">Your objectives aren't available right now.</h1>` +
         `<p class="o3-sub">The hub couldn't reach the planning data. Links, check-in, time off and feedback all still work.</p>` + status;
     }
-    const sk = `<div class="o3-attn-card" aria-hidden="true"><span class="o3-skel" style="width:40%"></span><span class="o3-skel" style="width:85%;height:16px"></span><span class="o3-skel" style="width:60%"></span></div>`;
-    return dateLine + `<h1 class="o3-headline" id="o3-headline">Getting your objectives ready…</h1>` +
-      `<div class="o3-attn">${sk}${sk}${sk}</div>` + status;
+    const sk = (t1, t2, m) => `<div class="o3-attn-card o3-skel-card" aria-hidden="true"><span class="o3-skel o3-skel-pill"></span>` +
+      `<span class="o3-skel-lines"><span class="o3-skel" style="width:${t1}%"></span><span class="o3-skel" style="width:${t2}%"></span></span>` +
+      `<span class="o3-skel-meta"><span class="o3-skel" style="width:${m}%"></span></span></div>`;
+    return dateLine + `<h1 class="o3-headline sr-only" id="o3-headline">Getting your objectives ready…</h1>` +
+      `<div class="o3-skel-head" aria-hidden="true"><span class="o3-skel on-band" style="width:78%"></span><span class="o3-skel on-band" style="width:42%"></span></div>` +
+      `<div class="o3-skel-sub" aria-hidden="true"><span class="o3-skel on-band" style="width:86%"></span><span class="o3-skel on-band" style="width:52%"></span></div>` +
+      `<div class="o3-attn">${sk(92, 58, 60)}${sk(78, 40, 66)}${sk(84, 52, 58)}</div>` + status;
   }
   const leader = isLeadership(s) && divisionsLed(s).length > 0;
   const mine = o3Uniq(mineTiles).filter(v => !v.isAbandoned);
@@ -7908,6 +8069,16 @@ function o3ActionsHtml(tools) {
   }).join('');
 }
 
+// An objective card's outline, breathing, while the objectives load.
+function o3SkelSection() {
+  const stat = '<span class="o3-skel-stat"><span class="o3-skel" style="width:46px;height:30px;border-radius:8px"></span><span class="o3-skel" style="width:74px;height:10px"></span></span>';
+  return `<div class="o3-skel-obj" aria-busy="true"><span class="sr-only">Loading objectives…</span>` +
+    `<span class="o3-skel-row" aria-hidden="true"><span class="o3-skel" style="width:92px;height:22px;border-radius:6px"></span>` +
+    `<span class="o3-skel" style="width:130px"></span><span class="o3-skel-gap"></span><span class="o3-skel" style="width:96px;height:24px;border-radius:999px"></span></span>` +
+    `<span class="o3-skel o3-skel-title" aria-hidden="true" style="width:min(520px, 80%)"></span>` +
+    `<span class="o3-skel-row o3-skel-stats" aria-hidden="true">${stat}${stat}${stat}</span></div>`;
+}
+
 // ---- Your objectives --------------------------------------------------------
 function o3MineSection(tiles) {
   const loaded = !!(STATE.portfolio && STATE.pfMap);
@@ -7919,7 +8090,7 @@ function o3MineSection(tiles) {
       (loaded && tiles.length ? o3ModeBtnHtml('projects', 'Your objectives', tiles.some(t => o3RowOpen('projects', o3TileKey(t)))) : ''));
   let body;
   if (!loaded) {
-    body = STATE.brokerError ? '' : `<div class="o3-empty-sec" aria-busy="true"><span class="o3-skel" style="width:50%"></span></div>`;
+    body = STATE.brokerError ? '' : o3SkelSection();
     if (!body) return '';
   } else if (!tiles.length) {
     body = `<div class="o3-empty-sec">You don't own any objectives in <b>${escText(o3Quarter(activeQuarter()))}</b>. ` +
@@ -8231,7 +8402,7 @@ function o3TeamSection(tiles) {
   let html = o3SectionOpen('leadership', 'Your team', `<span class="o3-sec-note">${escText(note)}</span>${ctl}`);
   if (!loaded) {
     if (STATE.brokerError) return '';
-    return html + `<div class="o3-empty-sec" aria-busy="true"><span class="o3-skel" style="width:50%"></span></div></section>`;
+    return html + o3SkelSection() + `</section>`;
   }
   html += o3RollupCards();
   if (!objTiles.length && !kpiTiles.length) {
@@ -8399,6 +8570,7 @@ function renderTiles(opts) {
   // feedback sent...). Without this, anything that re-rendered between the
   // five-minute refreshes left "Checking…" behind.
   if (!(opts && opts.viewOnly) || !STATE._statusCache) requestStatusRefresh();
+  if (STATE._brokerUpdating) o3PaintUpdating(true);
   if (STATE.portfolio) window.__hubReady = true;
 }
 
@@ -8870,24 +9042,347 @@ function o3BindPage() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && _o3Menu) { _o3Menu = null; renderTiles(O3_VIEW_ONLY); } });
 }
 
+// ============================================================
+//  LOADING CARD (December 2026)
+// ============================================================
+// While the hub first loads, one card sits over the frosted page: the logo's
+// four blocks light in turn (the Build pulse), one line says what is loading
+// and a bar fills. The card is on the page from the first paint and fades in
+// 0.3 s later (CSS), so a quick load never shows it; once it shows, it stays
+// at least HL_MIN_MS. After HL_SLOW_MS it offers the hub without the
+// objectives, and if the planning data can't load it becomes a failure card
+// with Try again and Continue anyway. Reloads once the page is up never use
+// it: the header logo builds, and a reload someone asked for shows "Updating
+// objectives" beside the section title.
+const HL_MIN_MS = 600, HL_SLOW_MS = 8000, HL_LEAVE_MS = 480;
+const HL = {
+  active: false,      // the card is covering a first load
+  startedAt: 0,       // performance.now() when this first load began (0: the page's own load)
+  shownAt: 0,         // when the card began to fade in
+  gen: 0,             // the broker load the card follows: the newest started while it is up
+  state: 'loading',   // 'loading' | 'slow' | 'failed'
+  step: 'signin',
+  got: 0, of: 0,      // divisions loaded, of the portfolio's divisions
+  barAt: 0,
+  revealNext: false,  // the card was skipped: let the objectives rise in when they come
+  timers: {}
+};
+const HL_STEPS = {
+  signin: ['Checking your sign-in', 0.12],
+  planning: ['Connecting to planning', 0.3],
+  objectives: ['Loading objectives', 0.3],
+  briefing: ['Building your briefing', 0.94]
+};
+function hubMarkSvg() {
+  return '<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false"><rect width="96" height="96" rx="33" fill="#FFFFFF"/>' +
+    '<g transform="translate(18.95 19) scale(0.9625)" fill="#000000" fill-rule="evenodd">' + '<path class="lg-p lg-p1" d="M0 0H40V40H0Z M4 20A16 16 0 1 0 36 20A16 16 0 1 0 4 20Z"/><path class="lg-p lg-p2" d="M44 0H60V16H44Z M46.4 8A5.6 5.6 0 1 0 57.6 8A5.6 5.6 0 1 0 46.4 8Z"/><path class="lg-p lg-p3" d="M44 20H60V60H20V44H24.51A16 16 0 1 0 44 24.51Z"/><path class="lg-p lg-p4" d="M0 44H16V60H0Z M2.4 52A5.6 5.6 0 1 0 13.6 52A5.6 5.6 0 1 0 2.4 52Z"/>' + '</g></svg>';
+}
+function hlRoot() { return document.getElementById('hub-loader'); }
+function hlCard() { return document.getElementById('hl-card'); }
+function hlClearTimers() {
+  Object.keys(HL.timers).forEach(k => { clearTimeout(HL.timers[k]); clearInterval(HL.timers[k]); });
+  HL.timers = {};
+}
+function hlCardVisible() {
+  const c = hlCard();
+  const root = hlRoot();
+  return !!(c && root && !root.hidden && parseFloat(getComputedStyle(c).opacity) > 0.02);
+}
+// The page under the card can't be reached by keyboard or screen reader.
+function hlSetInert(on) {
+  ['view-hub', 'view-boot'].forEach(id => {
+    const v = document.getElementById(id);
+    if (!v) return;
+    if (on) v.setAttribute('inert', ''); else v.removeAttribute('inert');
+  });
+  const hub = document.getElementById('view-hub');
+  if (hub) { if (on) hub.setAttribute('aria-busy', 'true'); else hub.removeAttribute('aria-busy'); }
+}
+function hlBind() {
+  const el = hlRoot();
+  if (!el || el._hlBound) return;
+  el._hlBound = true;
+  el.addEventListener('animationstart', e => {
+    if (e.target && e.target.id === 'hl-card' && (e.animationName === 'hl-in' || e.animationName === 'hl-show')) HL.shownAt = performance.now();
+  });
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-hl]');
+    if (!b) return;
+    const act = b.getAttribute('data-hl');
+    if (act === 'retry') hlRetry();
+    else hlSkip();
+  });
+  el.addEventListener('keydown', e => {
+    if (HL.state !== 'slow' && HL.state !== 'failed') return;
+    if (e.key === 'Escape') { e.preventDefault(); hlSkip(); return; }
+    if (e.key === 'Tab') {
+      // Keep focus on the card's buttons while it asks for a choice.
+      const btns = Array.from(hlCard().querySelectorAll('button'));
+      if (!btns.length) return;
+      const i = btns.indexOf(document.activeElement);
+      e.preventDefault();
+      btns[(i + (e.shiftKey ? -1 : 1) + btns.length) % btns.length].focus();
+    }
+  });
+}
+// A first load is starting: the page's own (fromPage), or one after signing in.
+function hlBegin(fromPage) {
+  const el = hlRoot();
+  if (!el) return;
+  hlClearTimers();
+  HL.active = true;
+  HL.startedAt = fromPage ? 0 : performance.now();
+  if (!fromPage || el.hidden) HL.shownAt = 0;
+  HL.gen = 0; HL.got = 0; HL.of = 0; HL.barAt = 0; HL.step = 'signin'; HL.revealNext = false;
+  el.classList.remove('is-leaving', 'quiet');
+  if (HL.state !== 'loading' || el.hidden) hlRender('loading');
+  el.hidden = false;
+  hlSetInert(true);
+  hlStep('signin');
+}
+// What the card says it is doing, and how far the bar is (it never goes back).
+function hlStep(key, got, of) {
+  if (!HL.active || !HL_STEPS[key]) return;
+  HL.step = key;
+  if (key === 'objectives') { HL.got = got || 0; HL.of = of || 0; }
+  if (HL.state === 'slow') { hlWaitText(); return; }
+  if (HL.state !== 'loading') return;
+  let [text, at] = HL_STEPS[key];
+  if (key === 'objectives' && HL.of) {
+    text = `Loading objectives · ${HL.got} of ${HL.of} division${HL.of === 1 ? '' : 's'}`;
+    at = 0.3 + 0.6 * (HL.got / HL.of);
+  }
+  HL.barAt = Math.max(HL.barAt, at);
+  const say = document.getElementById('hl-say');
+  if (say && say.textContent !== text) say.textContent = text;
+  const bar = document.getElementById('hl-bar');
+  if (bar) bar.style.transform = `scaleX(${HL.barAt.toFixed(3)})`;
+}
+// Progress from one broker load: shown only when the card follows that load.
+function hlProgress(gen, key, got, of) {
+  if (HL.active && gen && gen === HL.gen) hlStep(key, got, of);
+}
+function hlWaitText() {
+  const el = document.getElementById('hl-wait');
+  if (!el) return;
+  const secs = Math.max(1, Math.round((performance.now() - HL.startedAt) / 1000));
+  const left = HL.of - HL.got;
+  el.textContent = HL.of && left > 0
+    ? `Waiting on ${left} of ${HL.of} division${HL.of === 1 ? '' : 's'} · ${secs} s`
+    : `Waiting on the planning data · ${secs} s`;
+}
+// The failed card's admin line: what the broker said, and the usual reason.
+function hlErrorDetail(err) {
+  const msg = String((err && err.message) || err || 'Unknown error');
+  const words = { 401: 'unauthorized', 403: 'forbidden', 404: 'not found', 408: 'timed out', 429: 'too many requests',
+                  500: 'server error', 502: 'bad gateway', 503: 'unavailable', 504: 'timed out' };
+  const m = /^broker GET (\S+) failed: (\d+)/.exec(msg);
+  if (m) {
+    const code = Number(m[2]);
+    return {
+      line: `GET /state/${m[1]} → ${code}${words[code] ? ' ' + words[code] : ''}`,
+      hint: (code === 401 || code === 403)
+        ? 'Usually a broker token mismatch. The token has to match on the broker, in the Hub settings and on the catch-up notifier.'
+        : code >= 500 ? 'The broker answered with an error. Its log on Railway says why.' : ''
+    };
+  }
+  if (/rdcore\.js|RDCore/.test(msg)) return { line: msg, hint: 'The planning engine (rdcore.js) didn’t load from the broker.' };
+  if (/No broker URL/i.test(msg)) return { line: msg, hint: 'This device has no broker address. It comes with the Hub settings.' };
+  if (/portfolio document not found/i.test(msg)) return { line: msg, hint: 'The broker has no portfolio document yet.' };
+  if ((err && err.name === 'TypeError') || /Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+    return { line: msg, hint: 'The broker didn’t answer. It may be restarting, or this device may be offline.' };
+  }
+  return { line: msg, hint: '' };
+}
+function hlRender(state, err) {
+  const el = hlRoot(), card = hlCard();
+  if (!el || !card) return;
+  HL.state = state;
+  el.setAttribute('data-state', state);
+  card.removeAttribute('role'); card.removeAttribute('aria-modal'); card.removeAttribute('aria-describedby');
+  card.setAttribute('aria-busy', state === 'failed' ? 'false' : 'true');
+  if (state === 'loading') {
+    card.innerHTML = `<span class="hl-mark is-building">${hubMarkSvg()}</span>` +
+      `<h2 class="hl-title" id="hl-title">Getting your hub ready</h2>` +
+      `<p class="hl-say" id="hl-say" role="status"></p>` +
+      `<span class="hl-bar" aria-hidden="true"><span id="hl-bar"></span></span>`;
+    const step = HL.step;
+    HL.barAt = 0;
+    if (HL.active) hlStep(step, HL.got, HL.of);
+  } else if (state === 'slow') {
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-describedby', 'hl-body');
+    card.innerHTML = `<span class="hl-mark is-building is-slow">${hubMarkSvg()}</span>` +
+      `<h2 class="hl-title" id="hl-title">Still loading your objectives</h2>` +
+      `<p class="hl-body" id="hl-body">The planning data is slower than usual today. Everything else in the hub is ready to use.</p>` +
+      `<p class="hl-wait"><i class="ti ti-clock" aria-hidden="true"></i><span id="hl-wait"></span></p>` +
+      `<span class="hl-bar is-stalled" aria-hidden="true"><span id="hl-bar" style="transform:scaleX(${Math.max(HL.barAt, 0.3).toFixed(3)})"></span></span>` +
+      `<button type="button" class="btn btn-primary btn-block hl-go" data-hl="open">Open the hub now<i class="ti ti-arrow-right" aria-hidden="true"></i></button>` +
+      `<p class="hl-foot">Your objectives fill in on the page when they arrive.</p>`;
+    hlWaitText();
+  } else {
+    card.setAttribute('role', 'alertdialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-describedby', 'hl-body');
+    const admin = !!(STATE.session && STATE.session.role === 'admin');
+    const d = hlErrorDetail(err);
+    card.innerHTML = `<span class="hl-mark is-stopped">${hubMarkSvg()}<span class="hl-badge" aria-hidden="true"><i class="ti ti-exclamation-mark"></i></span></span>` +
+      `<h2 class="hl-title" id="hl-title">Your objectives couldn’t load</h2>` +
+      `<p class="hl-body" id="hl-body">The hub couldn’t get the planning data. Links, check-in, time off and feedback all still work.</p>` +
+      (admin ? `<div class="hl-detail"><span class="hl-detail-h">Admin detail</span><code>${escText(d.line)}</code>` +
+        (d.hint ? `<p>${escText(d.hint)}</p>` : '') + `</div>` : '') +
+      `<div class="hl-actions"><button type="button" class="btn btn-outline" data-hl="continue">Continue anyway</button>` +
+      `<button type="button" class="btn btn-primary" data-hl="retry"><i class="ti ti-refresh" aria-hidden="true"></i>Try again</button></div>`;
+  }
+}
+function hlFocus(sel) {
+  setTimeout(() => { const b = hlCard() && hlCard().querySelector(sel); if (b) b.focus(); }, 30);
+}
+// Eight seconds in and still loading: offer the hub without the objectives.
+function hlArmSlow() {
+  if (!HL.active || HL.state !== 'loading') return;
+  clearTimeout(HL.timers.slow);
+  HL.timers.slow = setTimeout(hlSlow, Math.max(0, HL.startedAt + HL_SLOW_MS - performance.now()));
+}
+function hlSlow() {
+  if (!HL.active || HL.state !== 'loading') return;
+  if (!document.getElementById('view-hub').classList.contains('active')) return;
+  hlRender('slow');
+  HL.timers.tick = setInterval(hlWaitText, 1000);
+  hlFocus('[data-hl="open"]');
+}
+// Everything loaded: the card stays its minimum, then leaves as the objectives rise in.
+function hlLoaded() {
+  if (!HL.active) {
+    if (HL.revealNext) { HL.revealNext = false; hubReveal(); }
+    return;
+  }
+  HL.active = false;
+  const say = document.getElementById('hl-say');
+  if (say && HL.state === 'loading') say.textContent = HL_STEPS.briefing[0];
+  const bar = document.getElementById('hl-bar');
+  if (bar) bar.style.transform = 'scaleX(1)';
+  const wait = hlCardVisible() ? Math.max(0, (HL.shownAt || performance.now()) + HL_MIN_MS - performance.now()) : 0;
+  hlClearTimers();
+  HL.timers.done = setTimeout(() => hlHide(true), wait);
+}
+// The first load failed. On a device that has no broker token yet, the Hub
+// settings bring one and start another load: that one is followed instead.
+async function hlFailed(err, gen) {
+  if (!HL.active) return;
+  if (STATE._hubConfigP) {
+    // Wait for the settings, but not forever: four seconds at most.
+    await Promise.race([STATE._hubConfigP.catch(() => {}), new Promise(r => setTimeout(r, 4000))]);
+  }
+  if (!HL.active || gen !== STATE._brokerGen) return;
+  clearTimeout(HL.timers.slow); clearInterval(HL.timers.tick);
+  hlRender('failed', err);
+  hlFocus('[data-hl="retry"]');
+}
+function hlRetry() {
+  if (!HL.active) return;
+  hlClearTimers();
+  HL.startedAt = performance.now();
+  HL.got = 0; HL.of = 0; HL.step = 'planning';
+  hlRender('loading');
+  setTimeout(() => { const c = hlCard(); if (c) c.focus(); }, 30);
+  o3LoadBroker(false, { initial: true });
+}
+// Open the hub now, Continue anyway, or Escape: the page as it is.
+function hlSkip() {
+  if (!HL.active) return;
+  HL.revealNext = true;
+  if (HL.state === 'slow') hubMarkBuilding(true);   // the objectives are still on their way
+  hlHide(false);
+}
+// The person is on Sign in or "No accounts yet": the card has nothing to wait for.
+function hlEnd() {
+  if (!HL.active) return;
+  HL.active = false;
+  const wait = hlCardVisible() ? Math.max(0, (HL.shownAt || performance.now()) + HL_MIN_MS - performance.now()) : 0;
+  hlClearTimers();
+  HL.timers.done = setTimeout(() => hlHide(false), wait);
+}
+function hlHide(reveal) {
+  const el = hlRoot();
+  hlClearTimers();
+  HL.active = false;
+  hlSetInert(false);
+  if (!el || el.hidden) { if (reveal) hubReveal(); return; }
+  if (!hlCardVisible()) el.classList.add('quiet');
+  el.classList.add('is-leaving');
+  if (reveal) hubReveal();
+  HL.timers.leave = setTimeout(() => {
+    el.hidden = true;
+    el.classList.remove('is-leaving', 'quiet');
+    HL.step = 'signin';
+    hlRender('loading');
+  }, HL_LEAVE_MS);
+}
+// The objectives rise into place (once, not on every redraw).
+function hubReveal() {
+  const v = document.getElementById('view-hub');
+  if (!v || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  v.classList.remove('o3-reveal');
+  void v.offsetWidth;
+  v.classList.add('o3-reveal');
+  clearTimeout(STATE._revealTimer);
+  STATE._revealTimer = setTimeout(() => v.classList.remove('o3-reveal'), 1400);
+}
+// The header logo builds while objectives reload behind a page that is up.
+function hubMarkBuilding(on) {
+  const m = document.querySelector('#view-hub .o3-header .brand-mark');
+  if (m) m.classList.toggle('is-building', !!on);
+}
+// "Updating objectives" beside the first objectives section's title.
+function o3PaintUpdating(on) {
+  STATE._brokerUpdating = !!on;
+  document.querySelectorAll('.o3-updating').forEach(el => el.remove());
+  if (!on) return;
+  const head = document.querySelector('#sec-projects .o3-sec-head') || document.querySelector('#sec-leadership .o3-sec-head');
+  if (!head) return;
+  const after = head.querySelector('.o3-qtag') || head.querySelector('h2');
+  if (after) after.insertAdjacentHTML('afterend', '<span class="o3-updating" role="status">Updating objectives</span>');
+}
+
 // Load (or reload) the planning data and redraw. The failure is remembered so
 // the page can say so instead of quietly showing no objectives.
-function o3LoadBroker(manual) {
+// opts.initial: the page's first load, under the loading card. opts.reason
+// 'config': the Hub settings brought a new broker address or token.
+// Loads can overlap (the settings can start one while the first is still
+// running): each has a number, and a failure is only reported for the newest,
+// so an older load that failed for want of the token can't overrule it.
+function o3LoadBroker(manual, opts) {
+  opts = opts || {};
+  const gen = STATE._brokerGen = (STATE._brokerGen || 0) + 1;
+  if (HL.active) {
+    HL.gen = gen;
+    hlArmSlow();
+  } else {
+    hubMarkBuilding(true);
+    if (manual || opts.reason === 'config') o3PaintUpdating(true);
+  }
   if (manual) {
     const n = document.getElementById('o3-notice');
     const b = n && n.querySelector('[data-o3="retry"]');
     if (b) { b.disabled = true; b.innerHTML = `<span class="spinner"></span>Trying…`; }
   }
-  return loadBrokerData().then(() => {
+  return loadBrokerData(gen).then(() => {
     STATE.brokerError = null;
     console.info('[rd] broker data loaded —', portfolioObjectives().length, 'objectives across',
       Object.keys(STATE.execDocs).length, 'divisions. Run __rdDiag() for detail.');
+    if (gen === STATE._brokerGen) { hubMarkBuilding(false); STATE._brokerUpdating = false; }
     renderTiles();
+    hlLoaded();
   }).catch(err => {
+    if (gen !== STATE._brokerGen) {
+      console.warn('[rd] a broker load failed, but a newer one is under way:', err);
+      return;
+    }
+    hubMarkBuilding(false);
+    STATE._brokerUpdating = false;
     STATE.brokerError = err;
     console.error('[rd] broker data load failed — objective tiles will not render:', err);
     if (manual) toast('Still can’t reach the planning data', 'error');
     renderTiles();
+    hlFailed(err, gen);
   });
 }
 
@@ -9701,6 +10196,9 @@ function openChangePinModal() {
 //  BOOT
 // ============================================================
 async function boot() {
+  // The loading card is already up (it paints with the page); this starts its clock.
+  hlBind();
+  hlBegin(true);
   STATE.config = loadConfig();
   setLogoSrc();
   bindNoAccountsView();
